@@ -3,6 +3,29 @@
 A small OpenSearch demo for exploring IoT telemetry. The first ingestion example
 loads a normal fridge sensor CSV into an `iot-telemetry` index.
 
+## Prepare a representative sample from all four datasets
+
+The repository includes IoT, Linux, network, and Windows data in different
+formats. To make a small sample for exploring a shared OpenSearch document
+shape, run:
+
+```powershell
+python scripts\prepare_demo_dataset.py
+```
+
+The script writes up to 100 records per source to `Dataset/demo_sample/` as
+`iot.ndjson`, `linux.ndjson`, `network.ndjson`, and `windows.ndjson`, plus a
+manifest. It reads from the filtered IoT CSV, a Linux `.txt` process/disk
+sample, a Zeek `conn.log`, and a filtered Windows PerfMon CSV. The source files
+are not modified or deleted. Increase the sample size with `--records 500`.
+
+The output keeps each raw record in `event.original`/`message`, adds common
+source metadata, parses available timestamps, and extracts a few useful fields.
+The Linux source has no timestamp; Windows timestamps are kept as
+`source.timestamp_local` without timezone conversion. No attack labels are
+inferred. Inspect the manifest and verify any labels against the dataset
+documentation before using the sample for comparisons.
+
 ## Start the services
 
 You need Docker Desktop running. Set `OPENSEARCH_INITIAL_ADMIN_PASSWORD` in the
