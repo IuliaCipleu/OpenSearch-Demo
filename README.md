@@ -13,11 +13,11 @@ shape, run:
 python scripts\prepare_demo_dataset.py
 ```
 
-The script writes up to 100 records per source to `Dataset/demo_sample/` as
-`iot.ndjson`, `linux.ndjson`, `network.ndjson`, and `windows.ndjson`, plus a
-manifest. It reads from the filtered IoT CSV, a Linux `.txt` process/disk
-sample, a Zeek `conn.log`, and a filtered Windows PerfMon CSV. The source files
-are not modified or deleted. Increase the sample size with `--records 500`.
+The script writes up to 100 records per source to `Dataset/demo_sample/` in two
+forms: original-format excerpts (`iot.csv`, `linux.txt`, `network.log`, and
+`windows.csv`) and OpenSearch-ready NDJSON (`iot.ndjson`, `linux.ndjson`,
+`network.ndjson`, and `windows.ndjson`), plus a manifest. The source files are
+not modified or deleted. Increase the sample size with `--records 500`.
 
 The output keeps each raw record in `event.original`/`message`, adds common
 source metadata, parses available timestamps, and extracts a few useful fields.
@@ -25,6 +25,8 @@ The Linux source has no timestamp; Windows timestamps are kept as
 `source.timestamp_local` without timezone conversion. No attack labels are
 inferred. Inspect the manifest and verify any labels against the dataset
 documentation before using the sample for comparisons.
+The Linux `.txt` and Zeek `.log` files are raw, human-readable structured text,
+not prose; the available samples do not appear to include free-form text logs.
 
 ## Start the services
 

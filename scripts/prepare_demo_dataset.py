@@ -228,6 +228,65 @@ PREPARERS = {
     "windows": prepare_windows,
 }
 
+RAW_EXTENSIONS = {
+    "iot": ".csv",
+    "linux": ".txt",
+    "network": ".log",
+    "windows": ".csv",
+}
+
+
+def write_raw_sample(family, path, output, limit):
+    destination = output / f"{family}{RAW_EXTENSIONS[family]}"
+    if family in {"iot", "windows"}:
+        with path.open(encoding="utf-8-sig", newline="") as source:
+            reader = csv.reader(source)
+            header = next(reader, None)
+            if not header:
+                raise ValueError(f"{family} CSV has no header.")
+            with destination.open("w", encoding="utf-8", newline="") as target:
+                writer = csv.writer(target, lineterminator="\n")
+                writer.writerow(header)
+                count = 0
+                for row in reader:
+                    if not row or not any(value.strip() for value in row):
+                        continue
+                    writer.writerow(row)
+                    count += 1
+                    if count == limit:
+                        break
+    elif family == "linux":
+        count = 0
+        with path.open(encoding="utf-8-sig", errors="replace") as source:
+            with destination.open("w", encoding="utf-8", newline="\n") as target:
+                for line in source:
+                    if not line.strip():
+                        continue
+                    target.write(line.rstrip("\r\n") + "\n")
+                    count += 1
+                    if count == limit:
+                        break
+    else:
+        count = 0
+        started_records = False
+        with path.open(encoding="utf-8-sig", errors="replace") as source:
+            with destination.open("w", encoding="utf-8", newline="\n") as target:
+                for line in source:
+                    if line.startswith("#") and not started_records:
+                        target.write(line.rstrip("\r\n") + "\n")
+                        continue
+                    if not line.strip() or line.startswith("#"):
+                        continue
+                    started_records = True
+                    target.write(line.rstrip("\r\n") + "\n")
+                    count += 1
+                    if count == limit:
+                        break
+
+    if count == 0:
+        raise ValueError(f"No raw records were written for {family}.")
+    return destination, count
+
 
 def prepare(output, limit):
     output.mkdir(parents=True, exist_ok=True)
@@ -235,12 +294,15 @@ def prepare(output, limit):
         "sample_limit_per_source": limit,
         "source_files": {},
         "records": {},
+        "raw_samples": {},
         "notes": [
             "Source files were read only; this script does not delete or modify them.",
             "No attack labels were inferred from filenames or folders.",
             "Linux text records do not include timestamps in the source sample.",
             "Windows timestamps are retained as recorded; the source timezone "
             "is not normalized.",
+            "The Linux .txt and Zeek .log samples are structured text records, "
+            "not free-form prose.",
         ],
     }
 
@@ -252,12 +314,20 @@ def prepare(output, limit):
         documents = PREPARERS[family](path, source_file, limit)
         if not documents:
             raise ValueError(f"No records were read from {source_file}")
+        raw_path, raw_count = write_raw_sample(family, path, output, limit)
+        if raw_count != len(documents):
+            raise ValueError(
+                f"Raw sample for {family} has {raw_count} rows, but its "
+                f"OpenSearch sample has {len(documents)} records."
+            )
         destination = output / f"{family}.ndjson"
         with destination.open("w", encoding="utf-8", newline="\n") as stream:
             for document in documents:
                 stream.write(json.dumps(document, ensure_ascii=False) + "\n")
         manifest["source_files"][family] = source_file
         manifest["records"][family] = len(documents)
+        manifest["raw_samples"][family] = raw_path.name
+        print(f"Wrote {raw_count} raw text records to {raw_path}")
         print(f"Wrote {len(documents)} {family} records to {destination}")
 
     (output / "manifest.json").write_text(
