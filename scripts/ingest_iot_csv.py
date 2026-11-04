@@ -12,7 +12,6 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CSV = (
     ROOT
@@ -22,8 +21,37 @@ DEFAULT_CSV = (
     / "IoT_normal_fridge_1.csv"
 )
 DEFAULT_INDEX = "iot-telemetry"
+DEFAULT_NDJSON_INDEX = "openssh-logs"
 BATCH_SIZE = 500
 STARTUP_TIMEOUT = 90
+
+OPENSEARCH_LOG_MAPPING = {
+    "mappings": {
+        "properties": {
+            "@timestamp": {"type": "date"},
+            "message": {"type": "text"},
+            "event": {
+                "properties": {
+                    "original": {"type": "text"},
+                }
+            },
+            "source": {
+                "properties": {
+                    "family": {"type": "keyword"},
+                    "file": {"type": "keyword"},
+                    "timestamp_local": {"type": "keyword"},
+                }
+            },
+            "host": {"properties": {"name": {"type": "keyword"}}},
+            "process": {
+                "properties": {
+                    "name": {"type": "keyword"},
+                    "pid": {"type": "long"},
+                }
+            },
+        }
+    }
+}
 
 
 class OpenSearchUnavailableError(RuntimeError):
@@ -98,22 +126,30 @@ def normalize_row(row, source_file, device):
     }
 
 
-def request_opensearch(url, path, method, username, password, body=None, insecure=False):
+def request_opensearch(
+    url, path, method, username, password, body=None, insecure=False
+):
     data = None
     headers = {}
     if body is not None:
-        data = body.encode("utf-8") if isinstance(body, str) else json.dumps(body).encode()
+        data = (
+            body.encode("utf-8") if isinstance(body, str) else json.dumps(body).encode()
+        )
         headers["Content-Type"] = (
             "application/x-ndjson" if isinstance(body, str) else "application/json"
         )
 
-    request = Request(f"{url.rstrip('/')}{path}", data=data, headers=headers, method=method)
+    request = Request(
+        f"{url.rstrip('/')}{path}", data=data, headers=headers, method=method
+    )
     request.add_header(
         "Authorization",
         "Basic "
         + base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii"),
     )
-    context = ssl._create_unverified_context() if insecure else ssl.create_default_context()
+    context = (
+        ssl._create_unverified_context() if insecure else ssl.create_default_context()
+    )
 
     try:
         with urlopen(request, context=context, timeout=30) as response:
@@ -127,7 +163,9 @@ def request_opensearch(url, path, method, username, password, body=None, insecur
             raise OpenSearchUnavailableError(
                 f"OpenSearch returned HTTP 503: {content or error.reason}"
             ) from error
-        raise RuntimeError(f"OpenSearch returned HTTP {error.code}: {content}") from error
+        raise RuntimeError(
+            f"OpenSearch returned HTTP {error.code}: {content}"
+        ) from error
     except URLError as error:
         raise OpenSearchUnavailableError(
             f"Could not connect to OpenSearch: {error.reason}"
@@ -149,10 +187,15 @@ def wait_for_cluster(url, username, password, insecure):
                 password,
                 insecure=insecure,
             )
-            if health and not health.get("timed_out") and health.get("status") in {
-                "yellow",
-                "green",
-            }:
+            if (
+                health
+                and not health.get("timed_out")
+                and health.get("status")
+                in {
+                    "yellow",
+                    "green",
+                }
+            ):
                 return
             last_error = "cluster has not reached yellow health yet"
         except OpenSearchUnavailableError as error:
@@ -169,7 +212,7 @@ def wait_for_cluster(url, username, password, insecure):
     )
 
 
-def ensure_index(url, index, username, password, insecure):
+def ensure_index(url, index, username, password, insecure, mapping=None):
     status, _ = request_opensearch(
         url, f"/{index}", "HEAD", username, password, insecure=insecure
     )
@@ -177,20 +220,19 @@ def ensure_index(url, index, username, password, insecure):
         print(f"Using existing index: {index}")
         return
 
-    mapping = {
-        "mappings": {
-            "properties": {
-                "@timestamp": {"type": "date"},
-                "device": {"type": "keyword"},
-                "label": {"type": "keyword"},
-                "source_file": {"type": "keyword"},
-                "telemetry": {"type": "object", "dynamic": True},
+    if mapping is None:
+        mapping = {
+            "mappings": {
+                "properties": {
+                    "@timestamp": {"type": "date"},
+                    "device": {"type": "keyword"},
+                    "label": {"type": "keyword"},
+                    "source_file": {"type": "keyword"},
+                    "telemetry": {"type": "object", "dynamic": True},
+                }
             }
         }
-    }
-    request_opensearch(
-        url, f"/{index}", "PUT", username, password, mapping, insecure
-    )
+    request_opensearch(url, f"/{index}", "PUT", username, password, mapping, insecure)
     print(f"Created index: {index}")
 
 
@@ -241,9 +283,7 @@ def ingest(csv_path, url, index, username, password, insecure, limit):
             except ValueError as error:
                 raise ValueError(f"Invalid CSV row {row_number}: {error}") from error
 
-            if len(batch) == BATCH_SIZE or (
-                limit and total + len(batch) >= limit
-            ):
+            if len(batch) == BATCH_SIZE or (limit and total + len(batch) >= limit):
                 total += bulk_index(url, index, batch, username, password, insecure)
                 batch.clear()
                 if limit and total >= limit:
@@ -254,13 +294,63 @@ def ingest(csv_path, url, index, username, password, insecure, limit):
     print(f"Indexed {total} documents into {index} from {csv_path.name}.")
 
 
+def ingest_ndjson(path, url, index, username, password, insecure, limit):
+    wait_for_cluster(url, username, password, insecure)
+    ensure_index(
+        url,
+        index,
+        username,
+        password,
+        insecure,
+        mapping=OPENSEARCH_LOG_MAPPING,
+    )
+    total = 0
+    batch = []
+
+    with path.open("r", encoding="utf-8-sig") as file:
+        for line_number, line in enumerate(file, start=1):
+            if not line.strip():
+                continue
+            try:
+                document = json.loads(line)
+            except json.JSONDecodeError as error:
+                raise ValueError(
+                    f"Invalid NDJSON on line {line_number}: {error.msg}"
+                ) from error
+            if not isinstance(document, dict) or not isinstance(
+                document.get("message"), str
+            ):
+                raise ValueError(
+                    f"NDJSON line {line_number} must be an object with a text message."
+                )
+            batch.append(document)
+
+            if len(batch) == BATCH_SIZE or (limit and total + len(batch) >= limit):
+                total += bulk_index(url, index, batch, username, password, insecure)
+                batch.clear()
+                if limit and total >= limit:
+                    break
+
+    if batch:
+        total += bulk_index(url, index, batch, username, password, insecure)
+    print(f"Indexed {total} documents into {index} from {path.name}.")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Load a normal IoT telemetry CSV into local OpenSearch."
     )
-    parser.add_argument("--csv", type=Path, default=DEFAULT_CSV, help="CSV file to load")
-    parser.add_argument("--index", default=DEFAULT_INDEX, help="OpenSearch index name")
-    parser.add_argument("--url", default="https://localhost:9200", help="OpenSearch URL")
+    input_group = parser.add_mutually_exclusive_group()
+    input_group.add_argument(
+        "--csv", type=Path, default=DEFAULT_CSV, help="CSV file to load"
+    )
+    input_group.add_argument(
+        "--ndjson", type=Path, help="Prepared NDJSON file with text message fields"
+    )
+    parser.add_argument("--index", help="OpenSearch index name")
+    parser.add_argument(
+        "--url", default="https://localhost:9200", help="OpenSearch URL"
+    )
     parser.add_argument("--user", default="admin", help="OpenSearch username")
     parser.add_argument(
         "--limit",
@@ -276,21 +366,39 @@ def main():
     args = parser.parse_args()
 
     try:
-        if not args.csv.is_file():
-            raise ValueError(f"CSV file not found: {args.csv}")
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", args.index):
-            raise ValueError("Index name must use lowercase letters, digits, '.', '_' or '-'.")
+        source = args.ndjson if args.ndjson is not None else args.csv
+        if not source.is_file():
+            raise ValueError(f"Input file not found: {source}")
+        index = args.index or (
+            DEFAULT_NDJSON_INDEX if args.ndjson is not None else DEFAULT_INDEX
+        )
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", index):
+            raise ValueError(
+                "Index name must use lowercase letters, digits, '.', '_' or '-'."
+            )
         if args.limit < 0:
             raise ValueError("--limit must be zero or a positive number.")
-        ingest(
-            args.csv,
-            args.url,
-            args.index,
-            args.user,
-            load_password(),
-            args.insecure,
-            args.limit,
-        )
+        password = load_password()
+        if args.ndjson is not None:
+            ingest_ndjson(
+                args.ndjson,
+                args.url,
+                index,
+                args.user,
+                password,
+                args.insecure,
+                args.limit,
+            )
+        else:
+            ingest(
+                args.csv,
+                args.url,
+                index,
+                args.user,
+                password,
+                args.insecure,
+                args.limit,
+            )
     except (OSError, RuntimeError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
