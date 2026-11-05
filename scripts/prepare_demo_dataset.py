@@ -398,6 +398,7 @@ def sample_manifest(output, limit):
 
 
 def prepare(output, limit, families=None):
+    requested_families = families is not None
     families = families or list(SOURCES)
     license_path = DATASET / "loghub" / "LOGHUB_LICENSE.txt"
     if "openssh" in families and not license_path.is_file():
@@ -410,7 +411,10 @@ def prepare(output, limit, families=None):
         relative_path = SOURCES[family]
         path = DATASET / relative_path
         if not path.is_file():
-            raise FileNotFoundError(f"Required source file not found: {path}")
+            if requested_families:
+                raise FileNotFoundError(f"Required source file not found: {path}")
+            print(f"Skipping {family}: source file not found at {path}")
+            continue
         source_file = relative_path.as_posix()
         documents = PREPARERS[family](path, source_file, limit)
         if not documents:

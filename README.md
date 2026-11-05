@@ -1,14 +1,15 @@
 # OpenSearch-Demo
 
 A small OpenSearch demo for exploring IoT telemetry. The first ingestion example
-loads a normal fridge sensor CSV into an `iot-telemetry` index.
+loads IoT and host/network events into OpenSearch for shared search.
 
 ## Prepare samples from the local data and free-text logs
 
 The local datasets contain IoT, Linux, network, and Windows data in different
 formats. A small LogHub OpenSSH sample adds authentication messages for
 full-text searching. Download it and its license notice, then prepare all
-available samples:
+available samples (the preparation script skips unavailable original source
+files and keeps any already-prepared samples):
 
 ```powershell
 python scripts\download_loghub_openssh.py
@@ -35,17 +36,38 @@ The Linux `.txt` and Zeek `.log` files are structured records, not prose.
 OpenSSH supplies the natural-language log messages for full-text search; query
 the NDJSON `message` field with text such as `Failed password` or `Invalid user`.
 
-To index the prepared OpenSSH records into the `openssh-logs` index:
+To make the prepared sources searchable together, load them into one shared
+`security-events` index:
 
 ```powershell
-python scripts\ingest_iot_csv.py --ndjson Dataset\demo_sample\openssh.ndjson --insecure
+python scripts\ingest_iot_csv.py --all-samples --insecure
 ```
 
-In Dashboards **Discover**, select `openssh-logs` (create a data view if needed)
-and search the `message` field, for example `message:"Failed password"` or
-`message:"Invalid user"`. The default import limit is 1,000 records; use
-`--limit 0` to import the whole prepared file. Re-running appends duplicates;
-delete the index first if you want to reload it cleanly.
+The loader uses the sample manifest to find each source file, and imports
+documents with shared fields such as `message`, `event.original`, and
+`source.family`. The default is up to 1,000 records **per source file**; use
+`--limit 0` to import every prepared record.
+
+In Dashboards **Discover**, create a data view for `security-events` and search
+across the whole collection or filter by source, for example:
+
+```text
+message:"Failed password"
+source.family:"openssh"
+source.family:"network" AND message:"http"
+```
+
+This unifies search and filtering, not the underlying events: the datasets have
+no verified shared incident ID or common timeline, so a hit from one source
+does not imply that a hit from another source is related. Only documents with
+`@timestamp` can participate in time-based charts; the original Windows and
+OpenSSH timestamps are retained as local/source text because their timezone or
+year is not established.
+
+For SSH-only exploration, import one prepared file into its own index with
+`python scripts\ingest_iot_csv.py --ndjson Dataset\demo_sample\openssh.ndjson --insecure`.
+Re-running either import appends documents; delete the target index before
+reloading it to avoid duplicates.
 
 LogHub grants use of its datasets for research or academic work, requires
 attribution to [LogHub](https://github.com/logpai/loghub), citation of the

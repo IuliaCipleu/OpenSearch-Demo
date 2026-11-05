@@ -22,6 +22,8 @@ DEFAULT_CSV = (
 )
 DEFAULT_INDEX = "iot-telemetry"
 DEFAULT_NDJSON_INDEX = "openssh-logs"
+DEFAULT_UNIFIED_INDEX = "security-events"
+DEFAULT_SAMPLE_DIRECTORY = ROOT / "Dataset" / "demo_sample"
 BATCH_SIZE = 500
 STARTUP_TIMEOUT = 90
 
@@ -47,6 +49,12 @@ OPENSEARCH_LOG_MAPPING = {
                 "properties": {
                     "name": {"type": "keyword"},
                     "pid": {"type": "long"},
+                }
+            },
+            "metrics": {
+                "properties": {
+                    "name": {"type": "keyword"},
+                    "value": {"type": "double"},
                 }
             },
         }
@@ -295,6 +303,42 @@ def ingest(csv_path, url, index, username, password, insecure, limit):
 
 
 def ingest_ndjson(path, url, index, username, password, insecure, limit):
+    ingest_ndjson_files([path], url, index, username, password, insecure, limit)
+
+
+def load_sample_files(directory):
+    manifest_path = directory / "manifest.json"
+    if not manifest_path.is_file():
+        raise ValueError(
+            f"Sample manifest not found: {manifest_path}. "
+            "Run scripts/prepare_demo_dataset.py first."
+        )
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ValueError(
+            f"Invalid sample manifest {manifest_path}: {error.msg}"
+        ) from error
+
+    records = manifest.get("records")
+    if not isinstance(records, dict) or not records:
+        raise ValueError(f"Sample manifest has no records list: {manifest_path}")
+
+    paths = []
+    for family in records:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", family):
+            raise ValueError(f"Invalid source family in sample manifest: {family!r}")
+        path = directory / f"{family}.ndjson"
+        if not path.is_file():
+            raise ValueError(
+                f"Sample for {family!r} is missing: {path}. "
+                "Run scripts/prepare_demo_dataset.py to regenerate it."
+            )
+        paths.append(path)
+    return paths
+
+
+def ingest_ndjson_files(paths, url, index, username, password, insecure, limit):
     wait_for_cluster(url, username, password, insecure)
     ensure_index(
         url,
@@ -305,47 +349,59 @@ def ingest_ndjson(path, url, index, username, password, insecure, limit):
         mapping=OPENSEARCH_LOG_MAPPING,
     )
     total = 0
-    batch = []
+    for path in paths:
+        indexed = 0
+        batch = []
+        with path.open("r", encoding="utf-8-sig") as file:
+            for line_number, line in enumerate(file, start=1):
+                if not line.strip():
+                    continue
+                try:
+                    document = json.loads(line)
+                except json.JSONDecodeError as error:
+                    raise ValueError(
+                        f"Invalid NDJSON in {path.name} on line "
+                        f"{line_number}: {error.msg}"
+                    ) from error
+                if not isinstance(document, dict) or not isinstance(
+                    document.get("message"), str
+                ):
+                    raise ValueError(
+                        f"{path.name} line {line_number} must be an object "
+                        "with a text message."
+                    )
+                batch.append(document)
 
-    with path.open("r", encoding="utf-8-sig") as file:
-        for line_number, line in enumerate(file, start=1):
-            if not line.strip():
-                continue
-            try:
-                document = json.loads(line)
-            except json.JSONDecodeError as error:
-                raise ValueError(
-                    f"Invalid NDJSON on line {line_number}: {error.msg}"
-                ) from error
-            if not isinstance(document, dict) or not isinstance(
-                document.get("message"), str
-            ):
-                raise ValueError(
-                    f"NDJSON line {line_number} must be an object with a text message."
-                )
-            batch.append(document)
+                if len(batch) == BATCH_SIZE or (
+                    limit and indexed + len(batch) >= limit
+                ):
+                    indexed += bulk_index(
+                        url, index, batch, username, password, insecure
+                    )
+                    batch.clear()
+                    if limit and indexed >= limit:
+                        break
 
-            if len(batch) == BATCH_SIZE or (limit and total + len(batch) >= limit):
-                total += bulk_index(url, index, batch, username, password, insecure)
-                batch.clear()
-                if limit and total >= limit:
-                    break
-
-    if batch:
-        total += bulk_index(url, index, batch, username, password, insecure)
-    print(f"Indexed {total} documents into {index} from {path.name}.")
+        if batch:
+            indexed += bulk_index(url, index, batch, username, password, insecure)
+        total += indexed
+        print(f"Indexed {indexed} documents from {path.name}.")
+    print(f"Indexed {total} documents into {index} in total.")
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Load a normal IoT telemetry CSV into local OpenSearch."
+        description="Load IoT CSV or prepared event samples into local OpenSearch."
     )
     input_group = parser.add_mutually_exclusive_group()
-    input_group.add_argument(
-        "--csv", type=Path, default=DEFAULT_CSV, help="CSV file to load"
-    )
+    input_group.add_argument("--csv", type=Path, help="CSV file to load")
     input_group.add_argument(
         "--ndjson", type=Path, help="Prepared NDJSON file with text message fields"
+    )
+    input_group.add_argument(
+        "--all-samples",
+        action="store_true",
+        help="Load every prepared source into one shared index",
     )
     parser.add_argument("--index", help="OpenSearch index name")
     parser.add_argument(
@@ -366,12 +422,21 @@ def main():
     args = parser.parse_args()
 
     try:
-        source = args.ndjson if args.ndjson is not None else args.csv
-        if not source.is_file():
-            raise ValueError(f"Input file not found: {source}")
-        index = args.index or (
-            DEFAULT_NDJSON_INDEX if args.ndjson is not None else DEFAULT_INDEX
-        )
+        csv_path = args.csv or DEFAULT_CSV
+        if args.all_samples:
+            sample_paths = load_sample_files(DEFAULT_SAMPLE_DIRECTORY)
+            index = args.index or DEFAULT_UNIFIED_INDEX
+        elif args.ndjson is not None:
+            sample_paths = [args.ndjson]
+            index = args.index or DEFAULT_NDJSON_INDEX
+        else:
+            sample_paths = []
+            index = args.index or DEFAULT_INDEX
+            if not csv_path.is_file():
+                raise ValueError(f"Input file not found: {csv_path}")
+        for source in sample_paths:
+            if not source.is_file():
+                raise ValueError(f"Input file not found: {source}")
         if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", index):
             raise ValueError(
                 "Index name must use lowercase letters, digits, '.', '_' or '-'."
@@ -379,9 +444,9 @@ def main():
         if args.limit < 0:
             raise ValueError("--limit must be zero or a positive number.")
         password = load_password()
-        if args.ndjson is not None:
-            ingest_ndjson(
-                args.ndjson,
+        if sample_paths:
+            ingest_ndjson_files(
+                sample_paths,
                 args.url,
                 index,
                 args.user,
@@ -391,7 +456,7 @@ def main():
             )
         else:
             ingest(
-                args.csv,
+                csv_path,
                 args.url,
                 index,
                 args.user,
