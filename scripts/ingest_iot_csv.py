@@ -44,6 +44,12 @@ OPENSEARCH_LOG_MAPPING = {
                     "timestamp_local": {"type": "keyword"},
                 }
             },
+            "location": {"type": "keyword"},
+            "location_label": {"type": "keyword"},
+            "category": {"type": "keyword"},
+            "temperature_c": {"type": "double"},
+            "humidity_pct": {"type": "double"},
+            "synthetic_text": {"type": "boolean"},
             "host": {"properties": {"name": {"type": "keyword"}}},
             "process": {
                 "properties": {

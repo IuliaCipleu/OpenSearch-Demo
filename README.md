@@ -31,6 +31,40 @@ and `energy.appliances_wh` as columns. For a useful trend visualization, make a
 date histogram and plot the average of `energy.appliances_wh` rather than
 document count.
 
+### Location categories and restricted users
+
+The preparation script also writes one location-only document per sensor and
+timestamp. Each has a keyword `location` for access control, a `category`
+(`indoor` or `outdoor`) for plots, and only that sensor's temperature and
+humidity readings. Import this separate index:
+
+```powershell
+python scripts\ingest_iot_csv.py --ndjson Dataset\uci_appliances_energy\location_readings.ndjson --index uci-location-readings --limit 0 --insecure
+```
+
+Create the kitchen-only account. The script prompts for a new password without
+printing or storing it; the OpenSearch admin password is read from `.env`:
+
+```powershell
+python scripts\configure_location_user.py --username kitchen_admin --location kitchen --insecure
+```
+
+`kitchen_admin` gets read-only document-level security for
+`location=kitchen` in `uci-location-readings`, plus the Dashboards user role.
+It can read saved objects in the shared Global tenant and create its own
+Dashboards objects in the `kitchen_workspace` tenant. Despite its username,
+this account is not an administrator. The existing `admin` account retains its
+full access. Do not grant the restricted account access to
+`uci-appliances-energy-text`: those household-wide documents contain readings
+for every location.
+
+The restricted user cannot create OpenSearch indices; `uci-location-readings`
+already exists. In Dashboards, switch to **Global** as `admin` and save/copy the
+sample dashboard there so `kitchen_admin` can view it. To create a data view or
+dashboard of their own, `kitchen_admin` switches to **kitchen_workspace** and
+creates a data view for `uci-location-readings` with `@timestamp`.
+Visualizations can group by `location` or `category`.
+
 The source provides timestamps but does not specify their timezone. OpenSearch
 interprets timezone-naive timestamps as UTC, so treat this as the dataset's
 recorded timeline, not a verified UTC timeline. Dataset attribution and license

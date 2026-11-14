@@ -15,33 +15,91 @@ OUTPUT_DIRECTORY = ROOT / "Dataset" / "uci_appliances_energy"
 ARCHIVE_PATH = OUTPUT_DIRECTORY / "uci_appliances_energy.zip"
 CSV_PATH = OUTPUT_DIRECTORY / "energydata_complete.csv"
 NDJSON_PATH = OUTPUT_DIRECTORY / "appliances_energy.ndjson"
+LOCATION_NDJSON_PATH = OUTPUT_DIRECTORY / "location_readings.ndjson"
 MANIFEST_PATH = OUTPUT_DIRECTORY / "manifest.json"
 ATTRIBUTION_PATH = OUTPUT_DIRECTORY / "ATTRIBUTION.txt"
 DATASET_URL = (
-    "https://archive.ics.uci.edu/static/public/374/"
-    "appliances+energy+prediction.zip"
+    "https://archive.ics.uci.edu/static/public/374/" "appliances+energy+prediction.zip"
 )
-DATASET_PAGE = (
-    "https://archive.ics.uci.edu/dataset/374/appliances+energy+prediction"
-)
+DATASET_PAGE = "https://archive.ics.uci.edu/dataset/374/appliances+energy+prediction"
 EXPECTED_CSV = "energydata_complete.csv"
 REQUIRED_FIELDS = {"date", "Appliances", "lights"}
 SENSOR_LOCATIONS = (
-    ("kitchen", "T1", "RH_1"),
-    ("living room", "T2", "RH_2"),
-    ("laundry room", "T3", "RH_3"),
-    ("office", "T4", "RH_4"),
-    ("bathroom", "T5", "RH_5"),
-    ("outdoor north-side sensor", "T6", "RH_6"),
-    ("ironing room", "T7", "RH_7"),
-    ("teenager room", "T8", "RH_8"),
-    ("parents' room", "T9", "RH_9"),
-    ("weather station", "T_out", "RH_out"),
+    {
+        "id": "kitchen",
+        "label": "Kitchen",
+        "category": "indoor",
+        "temperature_field": "T1",
+        "humidity_field": "RH_1",
+    },
+    {
+        "id": "living_room",
+        "label": "Living room",
+        "category": "indoor",
+        "temperature_field": "T2",
+        "humidity_field": "RH_2",
+    },
+    {
+        "id": "laundry_room",
+        "label": "Laundry room",
+        "category": "indoor",
+        "temperature_field": "T3",
+        "humidity_field": "RH_3",
+    },
+    {
+        "id": "office",
+        "label": "Office",
+        "category": "indoor",
+        "temperature_field": "T4",
+        "humidity_field": "RH_4",
+    },
+    {
+        "id": "bathroom",
+        "label": "Bathroom",
+        "category": "indoor",
+        "temperature_field": "T5",
+        "humidity_field": "RH_5",
+    },
+    {
+        "id": "outdoor_north_side",
+        "label": "Outdoor north-side sensor",
+        "category": "outdoor",
+        "temperature_field": "T6",
+        "humidity_field": "RH_6",
+    },
+    {
+        "id": "ironing_room",
+        "label": "Ironing room",
+        "category": "indoor",
+        "temperature_field": "T7",
+        "humidity_field": "RH_7",
+    },
+    {
+        "id": "teenager_room",
+        "label": "Teenager room",
+        "category": "indoor",
+        "temperature_field": "T8",
+        "humidity_field": "RH_8",
+    },
+    {
+        "id": "parents_room",
+        "label": "Parents' room",
+        "category": "indoor",
+        "temperature_field": "T9",
+        "humidity_field": "RH_9",
+    },
+    {
+        "id": "weather_station",
+        "label": "Weather station",
+        "category": "outdoor",
+        "temperature_field": "T_out",
+        "humidity_field": "RH_out",
+    },
 )
 REQUIRED_FIELDS.update(
     field
-    for _, temperature_field, humidity_field in SENSOR_LOCATIONS
-    for field in (temperature_field, humidity_field)
+    for location in SENSOR_LOCATIONS
+    for field in (location["temperature_field"], location["humidity_field"])
 )
 MESSAGE_TEMPLATES = (
     "At {time}, appliances used {appliances} Wh and lights used {lights} Wh. "
@@ -56,6 +114,16 @@ MESSAGE_TEMPLATES = (
     "Sensor summary ({time}): {location} measured {temperature} °C and "
     "{humidity}% relative humidity. Energy use: appliances {appliances} Wh, "
     "lights {lights} Wh.",
+)
+LOCATION_MESSAGE_TEMPLATES = (
+    "At {time}, the {location} sensor recorded {temperature} °C and "
+    "{humidity}% relative humidity.",
+    "The {time} reading for {location}: temperature {temperature} °C; "
+    "relative humidity {humidity}%.",
+    "Sensor report for {location} at {time}: {temperature} °C with "
+    "{humidity}% humidity.",
+    "At {time}, conditions at {location} were {temperature} °C and "
+    "{humidity}% relative humidity.",
 )
 
 
@@ -83,9 +151,7 @@ def download_archive():
 
 def locate_csv(archive):
     members = [
-        name
-        for name in archive.namelist()
-        if PurePosixPath(name).name == EXPECTED_CSV
+        name for name in archive.namelist() if PurePosixPath(name).name == EXPECTED_CSV
     ]
     if len(members) != 1:
         raise ValueError(
@@ -103,9 +169,7 @@ def parse_number(value, field_name, row_number):
             f"Invalid number for {field_name} on CSV row {row_number}: {value!r}"
         ) from error
     if not math.isfinite(number):
-        raise ValueError(
-            f"Non-finite number for {field_name} on CSV row {row_number}."
-        )
+        raise ValueError(f"Non-finite number for {field_name} on CSV row {row_number}.")
     return int(number) if number.is_integer() else number
 
 
@@ -124,15 +188,15 @@ def make_document(row, row_number):
         for field, value in row.items()
         if field not in {"date", "Appliances", "lights"}
     }
-    location, temperature_field, humidity_field = SENSOR_LOCATIONS[
-        (row_number - 2) % len(SENSOR_LOCATIONS)
-    ]
+    location = SENSOR_LOCATIONS[(row_number - 2) % len(SENSOR_LOCATIONS)]
+    temperature_field = location["temperature_field"]
+    humidity_field = location["humidity_field"]
     template = MESSAGE_TEMPLATES[(row_number - 2) % len(MESSAGE_TEMPLATES)]
     message = template.format(
         time=timestamp.strftime("%Y-%m-%d %H:%M"),
         appliances=appliances,
         lights=lights,
-        location=location,
+        location=location["label"],
         temperature=telemetry[temperature_field],
         humidity=telemetry[humidity_field],
     )
@@ -153,6 +217,42 @@ def make_document(row, row_number):
     }
 
 
+def make_location_document(row, timestamp, location, row_number, location_number):
+    temperature_field = location["temperature_field"]
+    humidity_field = location["humidity_field"]
+    temperature = parse_number(row[temperature_field], temperature_field, row_number)
+    humidity = parse_number(row[humidity_field], humidity_field, row_number)
+    template = LOCATION_MESSAGE_TEMPLATES[
+        (row_number + location_number - 2) % len(LOCATION_MESSAGE_TEMPLATES)
+    ]
+    message = template.format(
+        time=timestamp.strftime("%Y-%m-%d %H:%M"),
+        location=location["label"],
+        temperature=temperature,
+        humidity=humidity,
+    )
+    location_record = {
+        "date": row["date"],
+        temperature_field: row[temperature_field],
+        humidity_field: row[humidity_field],
+    }
+    return {
+        "@timestamp": timestamp.isoformat(),
+        "location": location["id"],
+        "location_label": location["label"],
+        "category": location["category"],
+        "temperature_c": temperature,
+        "humidity_pct": humidity,
+        "message": message,
+        "synthetic_text": True,
+        "source": {
+            "family": "uci_location_readings",
+            "file": EXPECTED_CSV,
+        },
+        "event": {"original": json.dumps(location_record, separators=(",", ":"))},
+    }
+
+
 def prepare_dataset():
     download_archive()
     OUTPUT_DIRECTORY.mkdir(parents=True, exist_ok=True)
@@ -163,9 +263,10 @@ def prepare_dataset():
             shutil.copyfileobj(source, target)
 
     record_count = 0
+    location_record_count = 0
     first_timestamp = None
     last_timestamp = None
-    temporary_path = None
+    temporary_paths = []
     try:
         with tempfile.NamedTemporaryFile(
             mode="w",
@@ -175,8 +276,18 @@ def prepare_dataset():
             prefix="appliances-energy-",
             suffix=".tmp",
             delete=False,
-        ) as temporary_file:
-            temporary_path = Path(temporary_file.name)
+        ) as energy_file, tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=OUTPUT_DIRECTORY,
+            prefix="location-readings-",
+            suffix=".tmp",
+            delete=False,
+        ) as location_file:
+            energy_temp_path = Path(energy_file.name)
+            location_temp_path = Path(location_file.name)
+            temporary_paths.extend((energy_temp_path, location_temp_path))
             with CSV_PATH.open(encoding="utf-8-sig", newline="") as source:
                 reader = csv.DictReader(source)
                 if not reader.fieldnames or not REQUIRED_FIELDS.issubset(
@@ -193,20 +304,32 @@ def prepare_dataset():
                             f"Malformed CSV row {row_number}: column count mismatch."
                         )
                     document = make_document(row, row_number)
-                    temporary_file.write(
-                        json.dumps(document, ensure_ascii=False) + "\n"
-                    )
-                    timestamp = document["@timestamp"]
-                    first_timestamp = first_timestamp or timestamp
-                    last_timestamp = timestamp
+                    energy_file.write(json.dumps(document, ensure_ascii=False) + "\n")
+                    timestamp = datetime.fromisoformat(document["@timestamp"])
+                    for location_number, location in enumerate(SENSOR_LOCATIONS):
+                        location_document = make_location_document(
+                            row,
+                            timestamp,
+                            location,
+                            row_number,
+                            location_number,
+                        )
+                        location_file.write(
+                            json.dumps(location_document, ensure_ascii=False) + "\n"
+                        )
+                        location_record_count += 1
+                    first_timestamp = first_timestamp or document["@timestamp"]
+                    last_timestamp = document["@timestamp"]
                     record_count += 1
 
         if record_count == 0:
             raise ValueError("The UCI CSV contains no data rows.")
-        os.replace(temporary_path, NDJSON_PATH)
+        os.replace(energy_temp_path, NDJSON_PATH)
+        os.replace(location_temp_path, LOCATION_NDJSON_PATH)
     finally:
-        if temporary_path is not None and temporary_path.exists():
-            temporary_path.unlink()
+        for temporary_path in temporary_paths:
+            if temporary_path.exists():
+                temporary_path.unlink()
 
     manifest = {
         "dataset": "UCI Appliances Energy Prediction",
@@ -217,6 +340,16 @@ def prepare_dataset():
         "last_timestamp": last_timestamp,
         "timestamp_timezone": "not specified by the source",
         "ndjson_file": NDJSON_PATH.name,
+        "location_ndjson_file": LOCATION_NDJSON_PATH.name,
+        "location_documents": location_record_count,
+        "locations": [
+            {
+                "location": location["id"],
+                "label": location["label"],
+                "category": location["category"],
+            }
+            for location in SENSOR_LOCATIONS
+        ],
         "message_field": "synthetic text generated from source measurements",
     }
     MANIFEST_PATH.write_text(
@@ -237,6 +370,10 @@ def prepare_dataset():
     print(f"Prepared {record_count} timestamped records.")
     print(f"CSV: {CSV_PATH}")
     print(f"NDJSON: {NDJSON_PATH}")
+    print(
+        f"Location readings: {location_record_count} documents "
+        f"({len(SENSOR_LOCATIONS)} per source row) in {LOCATION_NDJSON_PATH}"
+    )
     print(f"Timestamp range: {first_timestamp} through {last_timestamp}")
 
 
