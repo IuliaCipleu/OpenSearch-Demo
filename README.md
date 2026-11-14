@@ -14,13 +14,21 @@ UCI archive, retains the original CSV, and writes timestamped OpenSearch NDJSON:
 
 ```powershell
 python scripts\prepare_uci_energy_dataset.py
-python scripts\ingest_iot_csv.py --ndjson Dataset\uci_appliances_energy\appliances_energy.ndjson --index uci-appliances-energy --limit 0 --insecure
+python scripts\ingest_iot_csv.py --ndjson Dataset\uci_appliances_energy\appliances_energy.ndjson --index uci-appliances-energy-text --limit 0 --insecure
 ```
 
-This imports all records into the new `uci-appliances-energy` index; it does not
-delete or alter the previous indexes. In Dashboards, create a data view for the
-exact index `uci-appliances-energy` and select `@timestamp`. For a useful trend,
-make a date histogram and plot the average of `energy.appliances_wh` rather than
+This imports all records into a new `uci-appliances-energy-text` index; it does
+not delete or alter the existing `uci-appliances-energy` index. Each document's
+`message` is varied, synthetic text generated from that record's actual energy
+and sensor readings. `synthetic_text: true` identifies it as generated; the
+original measurements and `event.original` are preserved. The text is
+descriptive only and does not infer events or abnormal conditions.
+
+In Dashboards, create a data view for the exact index
+`uci-appliances-energy-text` and select `@timestamp`. For text search, try
+`message: "kitchen"` or `message: "humidity"` in Discover, then add `message`
+and `energy.appliances_wh` as columns. For a useful trend visualization, make a
+date histogram and plot the average of `energy.appliances_wh` rather than
 document count.
 
 The source provides timestamps but does not specify their timezone. OpenSearch

@@ -26,6 +26,37 @@ DATASET_PAGE = (
 )
 EXPECTED_CSV = "energydata_complete.csv"
 REQUIRED_FIELDS = {"date", "Appliances", "lights"}
+SENSOR_LOCATIONS = (
+    ("kitchen", "T1", "RH_1"),
+    ("living room", "T2", "RH_2"),
+    ("laundry room", "T3", "RH_3"),
+    ("office", "T4", "RH_4"),
+    ("bathroom", "T5", "RH_5"),
+    ("outdoor north-side sensor", "T6", "RH_6"),
+    ("ironing room", "T7", "RH_7"),
+    ("teenager room", "T8", "RH_8"),
+    ("parents' room", "T9", "RH_9"),
+    ("weather station", "T_out", "RH_out"),
+)
+REQUIRED_FIELDS.update(
+    field
+    for _, temperature_field, humidity_field in SENSOR_LOCATIONS
+    for field in (temperature_field, humidity_field)
+)
+MESSAGE_TEMPLATES = (
+    "At {time}, appliances used {appliances} Wh and lights used {lights} Wh. "
+    "The {location} sensor recorded {temperature} °C with "
+    "{humidity}% relative humidity.",
+    "The {time} entry lists {appliances} Wh of appliance energy and "
+    "{lights} Wh of lighting. In the {location}, temperature was "
+    "{temperature} °C and relative humidity was {humidity}%.",
+    "For {time}, the energy readings were {appliances} Wh for appliances "
+    "and {lights} Wh for lights; the {location} reading was "
+    "{temperature} °C at {humidity}% humidity.",
+    "Sensor summary ({time}): {location} measured {temperature} °C and "
+    "{humidity}% relative humidity. Energy use: appliances {appliances} Wh, "
+    "lights {lights} Wh.",
+)
 
 
 def download_archive():
@@ -93,13 +124,22 @@ def make_document(row, row_number):
         for field, value in row.items()
         if field not in {"date", "Appliances", "lights"}
     }
-    summary = (
-        f"Appliances energy use {appliances} Wh; "
-        f"lights energy use {lights} Wh"
+    location, temperature_field, humidity_field = SENSOR_LOCATIONS[
+        (row_number - 2) % len(SENSOR_LOCATIONS)
+    ]
+    template = MESSAGE_TEMPLATES[(row_number - 2) % len(MESSAGE_TEMPLATES)]
+    message = template.format(
+        time=timestamp.strftime("%Y-%m-%d %H:%M"),
+        appliances=appliances,
+        lights=lights,
+        location=location,
+        temperature=telemetry[temperature_field],
+        humidity=telemetry[humidity_field],
     )
     return {
         "@timestamp": timestamp.isoformat(),
-        "message": summary,
+        "message": message,
+        "synthetic_text": True,
         "source": {
             "family": "uci_appliances_energy",
             "file": EXPECTED_CSV,
@@ -177,6 +217,7 @@ def prepare_dataset():
         "last_timestamp": last_timestamp,
         "timestamp_timezone": "not specified by the source",
         "ndjson_file": NDJSON_PATH.name,
+        "message_field": "synthetic text generated from source measurements",
     }
     MANIFEST_PATH.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
