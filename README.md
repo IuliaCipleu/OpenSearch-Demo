@@ -35,8 +35,11 @@ document count.
 
 The preparation script also writes one location-only document per sensor and
 timestamp. Each has a keyword `location` for access control, a `category`
-(`indoor` or `outdoor`) for plots, and only that sensor's temperature and
-humidity readings. Import this separate index:
+(`indoor` or `outdoor`) for plots, and only that sensor's source temperature
+and humidity readings. It also derives dew point and absolute humidity from
+those two readings and adds clearly defined temperature and humidity bands.
+The bands are demo bins, not comfort or health classifications. Import this
+separate index:
 
 ```powershell
 python scripts\ingest_iot_csv.py --ndjson Dataset\uci_appliances_energy\location_readings.ndjson --index uci-location-readings --limit 0 --insecure
@@ -63,7 +66,9 @@ already exists. In Dashboards, switch to **Global** as `admin` and save/copy the
 sample dashboard there so `kitchen_admin` can view it. To create a data view or
 dashboard of their own, `kitchen_admin` switches to **kitchen_workspace** and
 creates a data view for `uci-location-readings` with `@timestamp`.
-Visualizations can group by `location` or `category`.
+Visualizations can group by `location`, `category`, `temperature_band`, or
+`humidity_band`, and chart `temperature_c`, `humidity_pct`, `dew_point_c`, or
+`absolute_humidity_g_m3`.
 
 The source provides timestamps but does not specify their timezone. OpenSearch
 interprets timezone-naive timestamps as UTC, so treat this as the dataset's

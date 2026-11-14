@@ -49,6 +49,10 @@ OPENSEARCH_LOG_MAPPING = {
             "category": {"type": "keyword"},
             "temperature_c": {"type": "double"},
             "humidity_pct": {"type": "double"},
+            "dew_point_c": {"type": "double"},
+            "absolute_humidity_g_m3": {"type": "double"},
+            "temperature_band": {"type": "keyword"},
+            "humidity_band": {"type": "keyword"},
             "synthetic_text": {"type": "boolean"},
             "host": {"properties": {"name": {"type": "keyword"}}},
             "process": {

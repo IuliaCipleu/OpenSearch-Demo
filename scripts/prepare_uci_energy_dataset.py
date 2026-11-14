@@ -125,6 +125,16 @@ LOCATION_MESSAGE_TEMPLATES = (
     "At {time}, conditions at {location} were {temperature} °C and "
     "{humidity}% relative humidity.",
 )
+TEMPERATURE_BANDS = (
+    (18.0, "below_18_c"),
+    (25.0, "18_to_25_c"),
+    (float("inf"), "25_c_or_above"),
+)
+HUMIDITY_BANDS = (
+    (30.0, "below_30_pct"),
+    (60.0, "30_to_60_pct"),
+    (float("inf"), "60_pct_or_above"),
+)
 
 
 def download_archive():
@@ -171,6 +181,35 @@ def parse_number(value, field_name, row_number):
     if not math.isfinite(number):
         raise ValueError(f"Non-finite number for {field_name} on CSV row {row_number}.")
     return int(number) if number.is_integer() else number
+
+
+def derive_location_metrics(temperature, humidity, row_number):
+    if not 0 < humidity <= 100:
+        raise ValueError(
+            f"Relative humidity must be between 0 and 100 on CSV row "
+            f"{row_number}; got {humidity}."
+        )
+
+    gamma = math.log(humidity / 100) + (17.62 * temperature) / (243.12 + temperature)
+    dew_point = 243.12 * gamma / (17.62 - gamma)
+    saturation_vapor_pressure = 6.112 * math.exp(
+        (17.67 * temperature) / (temperature + 243.5)
+    )
+    vapor_pressure = saturation_vapor_pressure * humidity / 100
+    absolute_humidity = 216.7 * vapor_pressure / (temperature + 273.15)
+
+    temperature_band = next(
+        label for boundary, label in TEMPERATURE_BANDS if temperature < boundary
+    )
+    humidity_band = next(
+        label for boundary, label in HUMIDITY_BANDS if humidity < boundary
+    )
+    return {
+        "dew_point_c": round(dew_point, 2),
+        "absolute_humidity_g_m3": round(absolute_humidity, 2),
+        "temperature_band": temperature_band,
+        "humidity_band": humidity_band,
+    }
 
 
 def make_document(row, row_number):
@@ -222,6 +261,7 @@ def make_location_document(row, timestamp, location, row_number, location_number
     humidity_field = location["humidity_field"]
     temperature = parse_number(row[temperature_field], temperature_field, row_number)
     humidity = parse_number(row[humidity_field], humidity_field, row_number)
+    derived_metrics = derive_location_metrics(temperature, humidity, row_number)
     template = LOCATION_MESSAGE_TEMPLATES[
         (row_number + location_number - 2) % len(LOCATION_MESSAGE_TEMPLATES)
     ]
@@ -243,6 +283,7 @@ def make_location_document(row, timestamp, location, row_number, location_number
         "category": location["category"],
         "temperature_c": temperature,
         "humidity_pct": humidity,
+        **derived_metrics,
         "message": message,
         "synthetic_text": True,
         "source": {
@@ -350,6 +391,22 @@ def prepare_dataset():
             }
             for location in SENSOR_LOCATIONS
         ],
+        "derived_metrics": {
+            "dew_point_c": "Magnus approximation from temperature and relative humidity",
+            "absolute_humidity_g_m3": (
+                "Calculated from temperature and relative humidity"
+            ),
+            "temperature_band": {
+                "below_18_c": "temperature < 18 C",
+                "18_to_25_c": "18 C <= temperature < 25 C",
+                "25_c_or_above": "temperature >= 25 C",
+            },
+            "humidity_band": {
+                "below_30_pct": "relative humidity < 30%",
+                "30_to_60_pct": "30% <= relative humidity < 60%",
+                "60_pct_or_above": "relative humidity >= 60%",
+            },
+        },
         "message_field": "synthetic text generated from source measurements",
     }
     MANIFEST_PATH.write_text(
