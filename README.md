@@ -1,9 +1,41 @@
 # OpenSearch-Demo
 
-A small OpenSearch demo for exploring IoT telemetry. The first ingestion example
-loads IoT and host/network events into OpenSearch for shared search.
+A local OpenSearch demo centered on a public, timestamped smart-home energy
+dataset, with an earlier mixed-source experiment documented below.
+
+## Current demo dataset: UCI Appliances Energy Prediction
+
+The current dashboard dataset is a single public smart-home time series from
+the [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/374/appliances+energy+prediction).
+It contains 19,735 records collected at ten-minute intervals, including
+appliance and lighting energy use and indoor/outdoor sensor measurements. The
+source reports no missing values. The preparation script downloads the official
+UCI archive, retains the original CSV, and writes timestamped OpenSearch NDJSON:
+
+```powershell
+python scripts\prepare_uci_energy_dataset.py
+python scripts\ingest_iot_csv.py --ndjson Dataset\uci_appliances_energy\appliances_energy.ndjson --index uci-appliances-energy --limit 0 --insecure
+```
+
+This imports all records into the new `uci-appliances-energy` index; it does not
+delete or alter the previous indexes. In Dashboards, create a data view for the
+exact index `uci-appliances-energy` and select `@timestamp`. For a useful trend,
+make a date histogram and plot the average of `energy.appliances_wh` rather than
+document count.
+
+The source provides timestamps but does not specify their timezone. OpenSearch
+interprets timezone-naive timestamps as UTC, so treat this as the dataset's
+recorded timeline, not a verified UTC timeline. Dataset attribution and license
+are saved beside the downloaded data in
+`Dataset/uci_appliances_energy/ATTRIBUTION.txt`. Cite: Luis Candanedo, “Data
+driven prediction models of energy use of appliances in a low-energy house,”
+UCI Machine Learning Repository, DOI: [10.24432/C5VC8G](https://doi.org/10.24432/C5VC8G).
+The dataset is licensed under CC BY 4.0.
 
 ## Prepare samples from the local data and free-text logs
+
+The following section documents the earlier mixed-source experiment; it is
+separate from the current UCI time-series dashboard dataset.
 
 The local datasets contain IoT, Linux, network, and Windows data in different
 formats. A small LogHub OpenSSH sample adds authentication messages for
@@ -96,7 +128,7 @@ The importer also checks cluster health and waits up to 90 seconds for OpenSearc
 to become ready; if it is still starting after that, check
 `docker compose logs opensearch-node1 opensearch-node2`.
 
-## Load the sample data
+## Legacy: load the original fridge-only sample
 
 The importer uses only Python's standard library. It reads the password from
 the environment or the local `.env` file and loads

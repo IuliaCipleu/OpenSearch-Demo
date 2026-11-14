@@ -1,0 +1,212 @@
+import csv
+import json
+import math
+import os
+import shutil
+import sys
+import tempfile
+import zipfile
+from datetime import datetime
+from pathlib import Path, PurePosixPath
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT_DIRECTORY = ROOT / "Dataset" / "uci_appliances_energy"
+ARCHIVE_PATH = OUTPUT_DIRECTORY / "uci_appliances_energy.zip"
+CSV_PATH = OUTPUT_DIRECTORY / "energydata_complete.csv"
+NDJSON_PATH = OUTPUT_DIRECTORY / "appliances_energy.ndjson"
+MANIFEST_PATH = OUTPUT_DIRECTORY / "manifest.json"
+ATTRIBUTION_PATH = OUTPUT_DIRECTORY / "ATTRIBUTION.txt"
+DATASET_URL = (
+    "https://archive.ics.uci.edu/static/public/374/"
+    "appliances+energy+prediction.zip"
+)
+DATASET_PAGE = (
+    "https://archive.ics.uci.edu/dataset/374/appliances+energy+prediction"
+)
+EXPECTED_CSV = "energydata_complete.csv"
+REQUIRED_FIELDS = {"date", "Appliances", "lights"}
+
+
+def download_archive():
+    if ARCHIVE_PATH.is_file() and zipfile.is_zipfile(ARCHIVE_PATH):
+        return
+
+    OUTPUT_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    request = Request(DATASET_URL, headers={"User-Agent": "OpenSearch-Demo/1.0"})
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=OUTPUT_DIRECTORY, prefix="uci-download-", suffix=".tmp", delete=False
+        ) as temporary_file:
+            temporary_path = Path(temporary_file.name)
+            with urlopen(request, timeout=60) as response:
+                shutil.copyfileobj(response, temporary_file)
+        if not zipfile.is_zipfile(temporary_path):
+            raise ValueError("The UCI download was not a valid ZIP archive.")
+        os.replace(temporary_path, ARCHIVE_PATH)
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            temporary_path.unlink()
+
+
+def locate_csv(archive):
+    members = [
+        name
+        for name in archive.namelist()
+        if PurePosixPath(name).name == EXPECTED_CSV
+    ]
+    if len(members) != 1:
+        raise ValueError(
+            f"Expected exactly one {EXPECTED_CSV} in the UCI archive; "
+            f"found {len(members)}."
+        )
+    return members[0]
+
+
+def parse_number(value, field_name, row_number):
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(
+            f"Invalid number for {field_name} on CSV row {row_number}: {value!r}"
+        ) from error
+    if not math.isfinite(number):
+        raise ValueError(
+            f"Non-finite number for {field_name} on CSV row {row_number}."
+        )
+    return int(number) if number.is_integer() else number
+
+
+def make_document(row, row_number):
+    try:
+        timestamp = datetime.strptime(row["date"], "%Y-%m-%d %H:%M:%S")
+    except (KeyError, ValueError) as error:
+        raise ValueError(
+            f"Invalid timestamp on CSV row {row_number}: {row.get('date')!r}"
+        ) from error
+
+    appliances = parse_number(row["Appliances"], "Appliances", row_number)
+    lights = parse_number(row["lights"], "lights", row_number)
+    telemetry = {
+        field: parse_number(value, field, row_number)
+        for field, value in row.items()
+        if field not in {"date", "Appliances", "lights"}
+    }
+    summary = (
+        f"Appliances energy use {appliances} Wh; "
+        f"lights energy use {lights} Wh"
+    )
+    return {
+        "@timestamp": timestamp.isoformat(),
+        "message": summary,
+        "source": {
+            "family": "uci_appliances_energy",
+            "file": EXPECTED_CSV,
+        },
+        "event": {"original": json.dumps(row, separators=(",", ":"))},
+        "energy": {
+            "appliances_wh": appliances,
+            "lights_wh": lights,
+        },
+        "telemetry": telemetry,
+    }
+
+
+def prepare_dataset():
+    download_archive()
+    OUTPUT_DIRECTORY.mkdir(parents=True, exist_ok=True)
+
+    with zipfile.ZipFile(ARCHIVE_PATH) as archive:
+        csv_member = locate_csv(archive)
+        with archive.open(csv_member) as source, CSV_PATH.open("wb") as target:
+            shutil.copyfileobj(source, target)
+
+    record_count = 0
+    first_timestamp = None
+    last_timestamp = None
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=OUTPUT_DIRECTORY,
+            prefix="appliances-energy-",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary_file:
+            temporary_path = Path(temporary_file.name)
+            with CSV_PATH.open(encoding="utf-8-sig", newline="") as source:
+                reader = csv.DictReader(source)
+                if not reader.fieldnames or not REQUIRED_FIELDS.issubset(
+                    set(reader.fieldnames)
+                ):
+                    raise ValueError(
+                        f"UCI CSV must contain these fields: "
+                        f"{', '.join(sorted(REQUIRED_FIELDS))}."
+                    )
+
+                for row_number, row in enumerate(reader, start=2):
+                    if None in row or any(value is None for value in row.values()):
+                        raise ValueError(
+                            f"Malformed CSV row {row_number}: column count mismatch."
+                        )
+                    document = make_document(row, row_number)
+                    temporary_file.write(
+                        json.dumps(document, ensure_ascii=False) + "\n"
+                    )
+                    timestamp = document["@timestamp"]
+                    first_timestamp = first_timestamp or timestamp
+                    last_timestamp = timestamp
+                    record_count += 1
+
+        if record_count == 0:
+            raise ValueError("The UCI CSV contains no data rows.")
+        os.replace(temporary_path, NDJSON_PATH)
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            temporary_path.unlink()
+
+    manifest = {
+        "dataset": "UCI Appliances Energy Prediction",
+        "dataset_url": DATASET_PAGE,
+        "source_file": EXPECTED_CSV,
+        "records": record_count,
+        "first_timestamp": first_timestamp,
+        "last_timestamp": last_timestamp,
+        "timestamp_timezone": "not specified by the source",
+        "ndjson_file": NDJSON_PATH.name,
+    }
+    MANIFEST_PATH.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    ATTRIBUTION_PATH.write_text(
+        "UCI Appliances Energy Prediction dataset\n"
+        "Creator: Luis Candanedo\n"
+        "Source: https://doi.org/10.24432/C5VC8G\n"
+        "Dataset page: "
+        "https://archive.ics.uci.edu/dataset/374/"
+        "appliances+energy+prediction\n"
+        "License: Creative Commons Attribution 4.0 International (CC BY 4.0)\n"
+        "The source does not specify a timezone for its timestamps.\n",
+        encoding="utf-8",
+    )
+    print(f"Prepared {record_count} timestamped records.")
+    print(f"CSV: {CSV_PATH}")
+    print(f"NDJSON: {NDJSON_PATH}")
+    print(f"Timestamp range: {first_timestamp} through {last_timestamp}")
+
+
+def main():
+    try:
+        prepare_dataset()
+    except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
