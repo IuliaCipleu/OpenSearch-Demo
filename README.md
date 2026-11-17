@@ -80,6 +80,35 @@ Visualizations can group by `location`, `category`, `temperature_band`, or
 `humidity_band`, and chart `temperature_c`, `humidity_pct`, `dew_point_c`, or
 `absolute_humidity_g_m3`.
 
+### Semantic search app
+
+The searchable app runs beside OpenSearch and sends each phrase to the deployed
+embedding model. First create `uci-location-readings-semantic`, map
+`message_embedding` as a 384-dimensional `knn_vector`, and reindex readings
+through the `location-message-embedding` pipeline as described in the semantic
+search walkthrough. Then grant a location reader access to the semantic index
+using the admin account from `.env`:
+
+```powershell
+python scripts\grant_semantic_location_access.py --location kitchen --insecure
+docker compose up -d --build semantic-search
+```
+
+Open <http://localhost:8080>, sign in with the existing OpenSearch user (for
+example, `kitchen_admin`), and search in plain language. The app forwards that
+user's credentials to OpenSearch for the request; it does not store them. The
+role grant is read-only and applies the same `location=kitchen` document-level
+security filter to `uci-location-readings-semantic`, so the existing account
+works after this grant without receiving access to other locations. Run the
+grant command once for each location account you want to enable. Change the
+`SEMANTIC_MODEL_ID` value if OpenSearch assigned a different deployed model
+ID. By default, Compose connects the app to the local OpenSearch service in this
+repository. To connect it to the cluster you used in Dev Tools, set
+`SEMANTIC_OPENSEARCH_URL` to that cluster's endpoint and set
+`SEMANTIC_OPENSEARCH_INDEX` and `SEMANTIC_MODEL_ID` to its index and deployed
+model ID in `.env`, then rebuild the app. The app container must be able to
+reach that endpoint over the network.
+
 The source provides timestamps but does not specify their timezone. OpenSearch
 interprets timezone-naive timestamps as UTC, so treat this as the dataset's
 recorded timeline, not a verified UTC timeline. Dataset attribution and license

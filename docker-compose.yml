@@ -59,6 +59,19 @@ services:
       ML_COMMONS_DASHBOARDS_ENABLED: "true"
     networks:
       - opensearch-net
+  semantic-search:
+    build: ./semantic-search
+    container_name: opensearch-semantic-search
+    ports:
+      - 8080:8080
+    environment:
+      OPENSEARCH_URL: ${SEMANTIC_OPENSEARCH_URL:-https://opensearch-node1:9200}
+      OPENSEARCH_INDEX: ${SEMANTIC_OPENSEARCH_INDEX:-uci-location-readings-semantic}
+      MODEL_ID: ${SEMANTIC_MODEL_ID:-WV2l26EBCgMrYmcxar8y}
+    depends_on:
+      - opensearch-node1
+    networks:
+      - opensearch-net
 
 volumes:
   opensearch-data1:
