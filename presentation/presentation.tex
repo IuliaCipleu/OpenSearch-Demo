@@ -1,0 +1,516 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usetikzlibrary{positioning,arrows.meta}
+
+\usetheme{Boadilla}
+\usecolortheme{seahorse}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{frametitle}[default][left]
+\setbeamertemplate{itemize item}{\color{opensearchmint}\raise0.2ex\hbox{\small$\blacktriangleright$}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{caption}[numbered]
+
+\definecolor{opensearchblue}{HTML}{005EB8}
+\definecolor{opensearchmint}{HTML}{2CD5C4}
+\definecolor{primary}{HTML}{1F2937}
+\definecolor{neutral}{HTML}{F3F6FA}
+
+\setbeamercolor{normal text}{fg=primary,bg=white}
+\setbeamercolor{structure}{fg=opensearchblue}
+\setbeamercolor{frametitle}{fg=white,bg=opensearchblue}
+\setbeamercolor{title}{fg=opensearchblue}
+\setbeamercolor{subtitle}{fg=opensearchmint}
+\setbeamercolor{block title}{fg=white,bg=opensearchblue}
+\setbeamercolor{block body}{fg=primary,bg=neutral}
+\setbeamercolor{item}{fg=opensearchmint}
+\setbeamercolor{author in head/foot}{fg=primary,bg=neutral}
+\setbeamercolor{date in head/foot}{fg=primary,bg=neutral}
+
+\setbeamertemplate{footline}{%
+  \leavevmode
+  \hbox{%
+    \begin{beamercolorbox}[wd=.8\paperwidth,ht=2.5ex,dp=1ex,left]{author in head/foot}
+      \hspace{1em}\insertshorttitle
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.2\paperwidth,ht=2.5ex,dp=1ex,right]{date in head/foot}
+      \insertframenumber{} / \inserttotalframenumber\hspace{1em}
+    \end{beamercolorbox}%
+  }%
+}
+
+\title[OpenSearch]{OpenSearch: Search, Analytics, and Applications}
+\subtitle{Core concepts, architecture, and a short live IoT demo}
+\author{Iulia-Olivia Cipleu}
+\institute{Internet of Things Seminar}
+\date{\today}
+
+% Compact bracketed citations only; explanatory source labels stay off the slides.
+\newcommand{\source}[1]{\par\smallskip{\footnotesize\color{gray}#1}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[inner sep=0pt,opacity=0.24] at (current page.center) {\includegraphics[width=\paperwidth,height=\paperheight]{figs/background.png}};
+    \node[anchor=north west,inner sep=0pt] at ([xshift=0.55cm,yshift=-0.45cm]current page.north west) {\includegraphics[height=0.82cm]{figs/ac_logo.png}};
+    \node[anchor=north east,inner sep=0pt] at ([xshift=-0.65cm,yshift=-0.5cm]current page.north east) {\includegraphics[height=0.62cm]{figs/opensearch_logo.png}};
+    \draw[opensearchmint,line width=1.8pt] ([xshift=2.1cm,yshift=-1.18cm]current page.north west) -- ([xshift=-2.1cm,yshift=-1.18cm]current page.north east);
+  \end{tikzpicture}
+  \vspace*{1.3cm}
+  \begin{center}
+    \vspace{0.35cm}
+    {\usebeamerfont{title}\color{opensearchblue}\inserttitle\par}
+    \vspace{0.35cm}
+    {\usebeamerfont{subtitle}\color{opensearchmint}\insertsubtitle\par}
+    \vspace{1.0cm}
+    {\insertauthor\par}\vspace{0.25cm}{\insertinstitute\par}
+    \vspace{0.5cm}{\insertdate\par}
+  \end{center}
+\end{frame}
+
+\begin{frame}{What is OpenSearch?}
+  \begin{block}{An open-source search and analytics suite}
+    OpenSearch stores and searches data through a distributed engine and
+    provides APIs and plugins for analysis, security, and other capabilities
+    \citep{opensearch_intro}.
+  \end{block}
+
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{block}{OpenSearch}
+        \begin{itemize}
+          \item Indexes JSON documents
+          \item Provides REST APIs for ingestion and search
+          \item Distributes data and queries across nodes
+        \end{itemize}
+      \end{block}
+    \column{0.48\textwidth}
+      \begin{block}{OpenSearch Dashboards}
+        \begin{itemize}
+          \item Web interface connected to OpenSearch
+          \item Discover records and run queries
+          \item Build visualizations and dashboards
+        \end{itemize}
+      \end{block}
+  \end{columns}
+
+  \medskip
+  \textbf{Demo environment:} OpenSearch and Dashboards run locally in Docker
+  \citep{opensearch_dashboards}.
+\end{frame}
+
+\begin{frame}{Technical view: document to search result}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.55cm and 0.6cm,
+    box/.style={draw=opensearchblue,rounded corners,thick,align=center,
+                minimum width=2.75cm,minimum height=0.9cm},
+    arrow/.style={-{Stealth[length=2.3mm]},thick,draw=opensearchmint}
+  ]
+    \node[box] (json) {JSON document};
+    \node[box,right=of json] (mapping) {Mapping and analysis};
+    \node[box,right=of mapping] (index) {Index structures};
+    \node[box,right=of index] (query) {Query and aggregations};
+    \draw[arrow] (json) -- (mapping);
+    \draw[arrow] (mapping) -- (index);
+    \draw[arrow] (index) -- (query);
+  \end{tikzpicture}
+
+  \vspace{0.45cm}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{itemize}
+        \item A document is a JSON record stored in an index \citep{opensearch_intro}.
+        \item A mapping assigns types such as \texttt{text}, \texttt{keyword},
+              \texttt{date}, and numeric fields \citep{opensearch_mappings}.
+        \item Text analysis breaks text into searchable terms.
+      \end{itemize}
+    \column{0.48\textwidth}
+      \begin{itemize}
+        \item \texttt{text} supports full-text matching.
+        \item \texttt{keyword} supports exact filters and grouping.
+        \item Queries can return matching documents and aggregations such as
+              averages or counts over time \citep{opensearch_query_dsl}.
+      \end{itemize}
+  \end{columns}
+
+\end{frame}
+
+\begin{frame}{Technical view: cluster, nodes, and shards}
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw=opensearchblue,rounded corners,thick,align=center,
+                minimum width=2.7cm,minimum height=0.85cm},
+    arrow/.style={-{Stealth[length=2.3mm]},thick,draw=opensearchmint}
+  ]
+    \node[box] (client) at (0,0) {Client request};
+    \node[box] (coord) at (3.8,0) {OpenSearch cluster\\coordinates request};
+    \node[box] (nodea) at (7.6,0.7) {Node A\\shard copy};
+    \node[box] (nodeb) at (7.6,-0.7) {Node B\\shard copy};
+    \node[box] (response) at (11.4,0) {Merged response};
+    \draw[arrow] (client) -- (coord);
+    \draw[arrow] (coord) -| (nodea);
+    \draw[arrow] (coord) -| (nodeb);
+    \draw[arrow] (nodea) -| (response);
+    \draw[arrow] (nodeb) -| (response);
+  \end{tikzpicture}
+
+  \vspace{0.35cm}
+  \begin{itemize}
+    \item An index is divided into \textbf{shards}; each shard holds part of
+          the indexed data \citep{opensearch_intro,opensearch_cluster}.
+    \item A search can run across relevant shards, then combine their results.
+    \item Optional replica shards keep additional copies and can support
+          resilience and search capacity.
+  \end{itemize}
+
+  \begin{alertblock}{Keep the demo in perspective}
+    This project uses two local OpenSearch containers for learning. It is not
+    a production sizing or high-availability benchmark.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Applications: where OpenSearch fits}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \begin{block}{Common application areas}
+        \begin{itemize}
+          \item Application and website search \citep{opensearch_intro}
+          \item Observability: searching logs and operational events
+          \item Security analytics and event investigation
+          \item Time-based exploration of sensor and IoT data
+        \end{itemize}
+      \end{block}
+    \column{0.49\textwidth}
+      \begin{block}{Concrete example: this IoT demo}
+        \begin{itemize}
+          \item Index historical smart-home temperature, humidity, and energy data.
+          \item Search descriptions and filter by location or measurement.
+          \item Visualize sensor values over the recorded timeline.
+          \item Restrict one account to kitchen readings.
+        \end{itemize}
+      \end{block}
+  \end{columns}
+
+  \begin{alertblock}{Why OpenSearch here?}
+    The same indexed records support text search, field filters, aggregations,
+    and dashboards \citep{opensearch_dashboards}. The messages are generated from measurements, not original
+    narrative observations.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Advantages and limitations}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{block}{Advantages}
+        \begin{itemize}
+          \item One query system combines full-text search with structured filters \citep{opensearch_query_dsl}.
+          \item Aggregations summarize large collections into useful trends.
+          \item Shards allow work and data to be distributed across nodes.
+          \item APIs, Dashboards, and plugins make the platform extensible \citep{opensearch_intro}.
+        \end{itemize}
+      \end{block}
+    \column{0.48\textwidth}
+      \begin{alertblock}{Limitations and trade-offs}
+        \begin{itemize}
+          \item Cluster sizing, shard planning, and mappings require expertise.
+          \item Replicas, indexing, and ML workloads consume storage and memory.
+          \item Search quality depends on field design and source-data quality.
+          \item Dashboards show patterns; they do not prove causes or fix bad data.
+        \end{itemize}
+      \end{alertblock}
+  \end{columns}
+
+  \medskip
+  \textbf{Practical lesson:} OpenSearch is powerful when the data model and
+  operational requirements match the use case; it is not a zero-configuration
+  replacement for every database or analytics system.
+\end{frame}
+
+\begin{frame}{Live demo: search and dashboards}
+  \begin{block}{How can we explore sensor readings in more than one way?}
+    A short walkthrough will show how OpenSearch indexes records, supports
+    search and filtering, and connects results to Dashboards \citep{opensearch_dashboards}.
+  \end{block}
+
+  \begin{columns}[T,onlytextwidth]
+    \column{0.32\textwidth}
+      \textbf{Search}
+      \begin{itemize}
+        \item Find records by message text
+        \item Filter on typed fields
+      \end{itemize}
+    \column{0.32\textwidth}
+      \textbf{Analyze}
+      \begin{itemize}
+        \item Follow sensor values over time
+        \item Compare locations and categories
+      \end{itemize}
+    \column{0.32\textwidth}
+      \textbf{Control access}
+      \begin{itemize}
+        \item Give a user kitchen-only records
+        \item Keep household-wide data separate
+      \end{itemize}
+  \end{columns}
+
+\end{frame}
+
+\begin{frame}{Demo dataset: smart-home measurements}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+      \begin{block}{UCI Appliances Energy Prediction \citep{uci_appliances}}
+        \begin{itemize}
+          \item 19,735 timestamped observations at ten-minute intervals
+          \item Appliance and lighting energy use
+          \item Indoor and outdoor temperature and relative humidity
+          \item Recorded from January to May 2016
+        \end{itemize}
+      \end{block}
+      The source does not specify a timezone for its timestamps.
+
+    \column{0.43\textwidth}
+      \begin{alertblock}{Synthetic \texttt{message} field}
+        A generated sentence describes the values already present in a record.
+        For example:
+
+        \medskip
+        \emph{``Sensor report for Kitchen at 2016-01-11 17:00:
+        19.89 $^\circ$C with 47.6\% humidity.''}
+
+        \medskip
+        It is not original source text and does not infer events or anomalies.
+      \end{alertblock}
+  \end{columns}
+
+\end{frame}
+
+\begin{frame}{From one source row to searchable documents}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.55cm and 0.65cm,
+    box/.style={draw=opensearchblue,rounded corners,thick,align=center,
+                minimum width=2.5cm,minimum height=1.1cm},
+    arrow/.style={-{Stealth[length=2.3mm]},thick,draw=opensearchmint}
+  ]
+    \node[box] (csv) {UCI CSV\\\small 19,735 rows};
+    \node[box,right=of csv] (prepare) {Python preparation\\\small validation, messages,\\derived measures};
+    \node[box,right=of prepare] (indices) {OpenSearch 3\\\small energy index\\10-location index};
+    \node[box,right=of indices] (dash) {Dashboards\\\small Discover, charts,\\filters and tenants};
+    \draw[arrow] (csv) -- (prepare);
+    \draw[arrow] (prepare) -- (indices);
+    \draw[arrow] (indices) -- (dash);
+  \end{tikzpicture}
+
+  \vspace{0.65cm}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{block}{Household-energy index}
+        One document per source timestamp, including energy and all sensor
+        readings.
+      \end{block}
+    \column{0.48\textwidth}
+      \begin{block}{Location-readings index}
+        Ten location documents per timestamp: 197,350 documents total, with
+        each document limited to one sensor location.
+      \end{block}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What is in a location reading?}
+  \small
+  \begin{tabular}{@{}llp{7.1cm}@{}}
+    \toprule
+    \textbf{Field} & \textbf{Kind} & \textbf{Use in the demo}\\
+    \midrule
+    \texttt{@timestamp} & Date & Select a time range and build time series\\
+    \texttt{location} & Keyword & Filter or enforce location-level access\\
+    \texttt{category} & Keyword & Group locations as indoor or outdoor\\
+    \texttt{temperature\_c} & Number & Plot and compare temperature readings\\
+    \texttt{humidity\_pct} & Number & Plot relative humidity\\
+    \texttt{dew\_point\_c} & Derived number & Demonstrate a calculated measure\\
+    \texttt{absolute\_humidity\_g\_m3} & Derived number & Demonstrate another calculated measure\\
+    \texttt{temperature\_band} & Keyword & Group readings into demo bins\\
+    \texttt{message} & Text & Full-text search and readable result tables\\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.45cm}
+  \begin{alertblock}{Interpretation}
+    Temperature and humidity are source readings. Dew point, absolute humidity,
+    and the bands are computed during preparation; the bands are not health or
+    comfort ratings.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Search text and structured measurements together}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{block}{Full-text query}
+        Search the generated description in Discover:
+        \begin{center}
+          \texttt{message: "relative humidity"}
+        \end{center}
+        The \texttt{message} field is analyzed as text \citep{opensearch_dql}.
+      \end{block}
+      \begin{block}{Location filter}
+        \begin{center}
+          \texttt{location: kitchen AND temperature\_c >= 25}
+        \end{center}
+        Combine a keyword filter with a numeric range.
+      \end{block}
+
+    \column{0.48\textwidth}
+      \begin{alertblock}{Choose the matching data view}
+        Use \texttt{uci-location-readings} for location, temperature,
+        humidity, and synthetic sensor messages.
+
+        \medskip
+        Use \texttt{uci-appliances-energy-text} for
+        \texttt{energy.appliances\_wh} and household-wide readings.
+      \end{alertblock}
+      These are separate datasets with different fields; a query for energy
+      fields will not return location-only documents.
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Turn the time series into a dashboard}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.5\textwidth}
+      \begin{block}{Useful visualizations}
+        \begin{itemize}
+          \item Average temperature over time
+          \item Humidity trend by location
+          \item Readings grouped by temperature band
+          \item KPI values: count, minimum, maximum, or average
+        \end{itemize}
+      \end{block}
+    \column{0.46\textwidth}
+      \begin{block}{Filters that help explain the data}
+        \begin{itemize}
+          \item Location and indoor/outdoor category
+          \item Temperature and humidity ranges
+          \item Absolute date range from the 2016 source period
+        \end{itemize}
+      \end{block}
+  \end{columns}
+
+  \begin{alertblock}{A common demo gotcha}
+    The measurements are historical. A default range such as ``Last 15
+    minutes'' will show no records; select dates within January--May 2016
+    \citep{uci_appliances}.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Location-based access: kitchen account}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.46\textwidth}
+      \begin{block}{Administrator}
+        Can inspect all records and manage the local demo.
+      \end{block}
+      \begin{block}{\texttt{kitchen\_admin}}
+        Despite its name, this is a restricted demo user. Document-level
+        security limits its access in \texttt{uci-location-readings} to
+        \texttt{location = kitchen} \citep{opensearch_dls}.
+      \end{block}
+    \column{0.5\textwidth}
+      \begin{alertblock}{Data separation matters}
+        The household-energy index contains readings for every sensor in each
+        document. It is not granted to the kitchen account.
+      \end{alertblock}
+      Dashboards tenants separate saved objects. The kitchen user can use the
+      shared Global tenant or create its own objects in
+      \texttt{kitchen\_workspace} \citep{opensearch_dls,opensearch_tenants}.
+  \end{columns}
+
+\end{frame}
+
+\begin{frame}{Optional extension: semantic search with embeddings}
+  \begin{block}{What the deployed model does}
+    The local \texttt{all-MiniLM-L6-v2} text-embedding model converts text
+    into a vector. Similar meanings can then be found even when the exact
+    query words are absent \citep{opensearch_pretrained,opensearch_neural}.
+  \end{block}
+
+  \begin{center}
+    \begin{tikzpicture}[
+      node distance=0.85cm and 0.8cm,
+      box/.style={draw=opensearchblue,rounded corners,thick,align=center,
+                  minimum width=2.8cm,minimum height=0.9cm},
+      arrow/.style={-{Stealth[length=2.3mm]},thick,draw=opensearchmint}
+    ]
+      \node[box] (text) {Message text};
+      \node[box,right=of text] (model) {Embedding model};
+      \node[box,right=of model] (vector) {Vector field};
+      \node[box,right=of vector] (query) {Neural search};
+      \draw[arrow] (text) -- (model);
+      \draw[arrow] (model) -- (vector);
+      \draw[arrow] (vector) -- (query);
+    \end{tikzpicture}
+  \end{center}
+
+  \begin{alertblock}{Current scope}
+    The model is deployed, but the semantic index and ingestion/search workflow
+    are still an extension to configure. The current dashboards demonstrate
+    full-text and structured search, not completed semantic search.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{What the demo demonstrates---and what it does not}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{block}{Demonstrates}
+        \begin{itemize}
+          \item Indexing timestamped JSON records
+          \item Full-text and structured queries
+          \item Aggregations and dashboard filters
+          \item Location-specific document access
+        \end{itemize}
+      \end{block}
+    \column{0.48\textwidth}
+      \begin{alertblock}{Does not claim}
+        \begin{itemize}
+          \item Synthetic messages are source observations
+          \item Derived measures are directly measured
+          \item Correlation proves a cause or incident
+          \item 2016 data is live sensor data
+          \item Semantic search is fully integrated yet
+        \end{itemize}
+      \end{alertblock}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Takeaway}
+  \begin{center}
+    \Large OpenSearch turns measurements into records that people can
+    \textbf{search}, \textbf{filter}, \textbf{visualize}, and access under
+    \textbf{different permissions}.
+
+    \vspace{0.8cm}
+    \normalsize
+    The demo starts with a public dataset \citep{uci_appliances}, documents each transformation, and
+    keeps generated text and computed values clearly identified.
+  \end{center}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+  \small
+  \bibliographystyle{unsrtnat}
+  \bibliography{references}
+\end{frame}
+
+\begin{frame}
+  \centering
+  \Huge Questions?
+\end{frame}
+
+\end{document}

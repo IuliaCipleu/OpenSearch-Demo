@@ -3,6 +3,16 @@
 A local OpenSearch demo centered on a public, timestamped smart-home energy
 dataset, with an earlier mixed-source experiment documented below.
 
+## Seminar presentation
+
+The Beamer source is `presentation.tex`, with its cited sources in
+`references.bib`. Compile with a LaTeX distribution that includes Beamer,
+TikZ, `natbib`, and BibTeX by running `pdflatex presentation.tex`,
+`bibtex presentation`, then `pdflatex presentation.tex` twice. The slides
+introduce OpenSearch's architecture, applications, advantages, and trade-offs,
+then use the current UCI smart-home demo as a case study. They distinguish
+source measurements, generated message text, and derived measures.
+
 ## Current demo dataset: UCI Appliances Energy Prediction
 
 The current dashboard dataset is a single public smart-home time series from
