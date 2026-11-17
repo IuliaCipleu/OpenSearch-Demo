@@ -233,6 +233,7 @@
         \begin{itemize}
           \item A cluster contains nodes with different roles.
           \item An index is split into shards distributed across nodes.
+          \item Each shard is itself a Lucene index.
           \item Replicas keep additional copies and can serve searches.
           \item The coordinator gathers shard results before returning one response.
         \end{itemize}
@@ -383,7 +384,7 @@
     Neural search & Available after setup & The semantic-search service already sends a neural query against the embedding index.\\
     Hybrid search & Small extension & Add a keyword clause plus the neural clause and a search pipeline that combines scores.\\
     Data Prepper & Conceptual today & The project currently ingests with Python; Data Prepper would require a pipeline and a Compose service.\\
-    Retention policies & Small extension & Add an Index State Management policy to a time-series index and show its state in Index Management.\\
+    Retention policies & Small extension & Create an ISM policy through REST/Python, attach it to a demo index, and optionally show its state in Index Management.\\
     Geospatial search & Small data-model change & Add a \texttt{geo\_point} field, coordinates, and a radius query. Current documents only have location names.\\
     \bottomrule
   \end{tabular}
