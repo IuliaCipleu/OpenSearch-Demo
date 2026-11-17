@@ -149,6 +149,7 @@
       \begin{block}{Systems foundations}
         \begin{itemize}
           \item Distributed nodes and shards spread storage and query work.
+          \item Each shard is itself a Lucene index, so the distributed layer builds on the same search primitive \citep{lucene,opensearch_intro}.
           \item Replicas support resilience and additional search capacity.
           \item Containers, cloud infrastructure, and open-source tooling made local and large deployments practical.
         \end{itemize}
@@ -237,7 +238,7 @@
         \end{itemize}
       \end{block}
   \end{columns}
-  \small OpenSearch uses this architecture to scale beyond one machine while keeping the client API consistent \citep{opensearch_intro,opensearch_cluster}.
+  \small OpenSearch uses this architecture to scale beyond one machine while keeping the client API consistent. The same model works in a local Docker demo and a larger cluster \citep{opensearch_intro,opensearch_cluster}.
 \end{frame}
 
 \begin{frame}{What stands out about OpenSearch}
@@ -277,6 +278,28 @@
   \small Search and vector capabilities are exposed through APIs and plugins, while Dashboards provides the interactive user layer \citep{opensearch_dashboards,opensearch_search,opensearch_vector}.
 \end{frame}
 
+\begin{frame}{Operational features for IoT}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.31\textwidth}
+      \begin{block}{Retention}
+        Index State Management can roll over, make data read-only, snapshot it, or delete it when a policy condition is met \citep{opensearch_ism}.
+      \end{block}
+    \column{0.31\textwidth}
+      \begin{block}{Access control}
+        Document-level security can restrict a user to one site, building, device group, or tenant while the cluster remains shared.
+        \citep{opensearch_dls,opensearch_tenants}
+      \end{block}
+    \column{0.31\textwidth}
+      \begin{block}{Location-aware search}
+        A \texttt{geo\_point} field enables radius, bounding-box, and geofence-style queries for vehicles and mobile assets \citep{opensearch_geo}.
+      \end{block}
+  \end{columns}
+  \medskip
+  \begin{alertblock}{Design implication}
+    IoT schemas should plan for time, identity, ownership, and location at ingestion time. Those fields determine which operational features are available later.
+  \end{alertblock}
+\end{frame}
+
 \begin{frame}{IoT use cases}
   \begin{columns}[T,onlytextwidth]
     \column{0.31\textwidth}
@@ -297,7 +320,7 @@
       \begin{block}{Connected mobility}
         \begin{itemize}
           \item Vehicle telemetry, routes, faults, and battery state
-          \item Fleet-wide filters and per-vehicle investigation
+          \item Fleet-wide filters, distance queries, and per-vehicle investigation
         \end{itemize}
       \end{block}
   \end{columns}
@@ -338,13 +361,34 @@
   \end{block}
   \begin{enumerate}
     \item Open the local OpenSearch and Dashboards containers.
+    \item Show the two nodes and shard allocation in Dev Tools.
     \item Show the location-readings index and its typed fields.
     \item Search generated sensor descriptions and filter by location or temperature.
     \item Open a dashboard with a time-series aggregation.
     \item Sign in as the kitchen account and show document-level access.
+    \item If prepared, run the semantic-search page and explain that it uses neural search.
   \end{enumerate}
   \medskip
   \textbf{Live note:} the dataset is historical, so select a date range inside January--May 2016 \citep{uci_appliances}.
+\end{frame}
+
+\begin{frame}{Which features fit the current demo?}
+  \scriptsize
+  \begin{tabular}{@{}p{0.27\textwidth}p{0.28\textwidth}p{0.35\textwidth}@{}}
+    \toprule
+    \textbf{Feature} & \textbf{Status} & \textbf{How to show it}\\
+    \midrule
+    Shards and local-to-cluster scaling & Ready now & Use the existing two-node Compose cluster; show nodes and shard allocation in Dev Tools.\\
+    Document-level security and tenants & Ready now & Sign in as \texttt{kitchen\_admin}; compare all locations with the kitchen-only view.\\
+    Neural search & Available after setup & The semantic-search service already sends a neural query against the embedding index.\\
+    Hybrid search & Small extension & Add a keyword clause plus the neural clause and a search pipeline that combines scores.\\
+    Data Prepper & Conceptual today & The project currently ingests with Python; Data Prepper would require a pipeline and a Compose service.\\
+    Retention policies & Small extension & Add an Index State Management policy to a time-series index and show its state in Index Management.\\
+    Geospatial search & Small data-model change & Add a \texttt{geo\_point} field, coordinates, and a radius query. Current documents only have location names.\\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.35cm}
+  \small The strongest live additions are shard allocation, the restricted account, and the existing neural-search walkthrough. Hybrid, Data Prepper, ISM, and geospatial search are better presented as extensions unless you prepare them before the seminar.
 \end{frame}
 
 \begin{frame}{Demo data and scope}
