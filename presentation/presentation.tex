@@ -78,26 +78,25 @@
 \end{frame}
 
 \begin{frame}{Introduction}
-  \begin{block}{The data problem}
-    Modern applications produce text, events, logs, traces, metrics, and sensor readings.
-    A useful platform must make those records searchable while they are still arriving.
-  \end{block}
   \begin{columns}[T,onlytextwidth]
     \column{0.48\textwidth}
+    \begin{block}{The Data Problem}
       \begin{itemize}
+      \item Modern applications produce text, events, logs, traces, metrics, and sensor readings.
         \item A relational query is excellent for known fields and transactions.
         \item Operational teams also need free-text investigation and time-based exploration.
         \item IoT adds high event volume, uneven device quality, and many dimensions.
       \end{itemize}
+      \end{block}
     \column{0.48\textwidth}
-      \begin{alertblock}{The platform question}
+      \begin{alertblock}{The Platform Question}
         How can one system ingest heterogeneous events, find relevant records quickly,
         aggregate them over time, and expose the result to people and applications?
       \end{alertblock}
   \end{columns}
 \end{frame}
 
-\begin{frame}{OpenSearch history}
+\begin{frame}{OpenSearch History}
   \centering
   \begin{tikzpicture}[
     event/.style={draw=opensearchblue,fill=white,rounded corners,thick,align=center,minimum width=3.0cm,minimum height=1.0cm},
@@ -119,15 +118,18 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Why OpenSearch was created}
+\begin{frame}{Why OpenSearch Was Created?}
   \begin{columns}[T,onlytextwidth]
     \column{0.49\textwidth}
-      \begin{block}{The immediate motivation}
+      \begin{block}{The Motivation}
+      \begin{itemize}
+          \item
         A widely used search ecosystem needed a fully open-source path after licensing changes around Elasticsearch.
-        OpenSearch provided a compatible starting point and a separate project direction \citep{opensearch_project}.
+       \item  OpenSearch provided a compatible starting point and a separate project direction \citep{opensearch_project}.
+        \end{itemize}
       \end{block}
     \column{0.47\textwidth}
-      \begin{block}{The longer-term goal}
+      \begin{block}{The Longer-Term Goal}
         \begin{itemize}
           \item Keep search, analytics, and Dashboards together.
           \item Let users modify, extend, and deploy the software across infrastructures.
@@ -136,13 +138,14 @@
       \end{block}
   \end{columns}
   \medskip
-  \textbf{Result:} OpenSearch is both a product and a community project, with plugins and integrations that can evolve around the core \citep{opensearch_project}.
+  \begin{block}{Result} OpenSearch is both a product and a community project, with plugins and integrations that can evolve around the core \citep{opensearch_project}.
+  \end{block}
 \end{frame}
 
-\begin{frame}{What made OpenSearch possible}
+\begin{frame}{What Made OpenSearch Possible?}
   \begin{columns}[T,onlytextwidth]
     \column{0.48\textwidth}
-      \begin{block}{Search foundations}
+      \begin{block}{Search Foundations}
         \begin{itemize}
           \item Apache Lucene supplies indexing, text analysis, and relevance ranking.
           \item Inverted indexes turn terms into fast lookups instead of scanning every record \citep{lucene}.
@@ -150,7 +153,7 @@
         \end{itemize}
       \end{block}
     \column{0.48\textwidth}
-      \begin{block}{Systems foundations}
+      \begin{block}{Systems Foundations}
         \begin{itemize}
           \item Distributed nodes and shards spread storage and query work.
           \item Each shard is itself a Lucene index, so the distributed layer builds on the same search primitive \citep{lucene,opensearch_project}.
@@ -161,9 +164,9 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{What OpenSearch is}
+\begin{frame}{What OpenSearch Is?}
   \vspace{-0.3cm}
-  \begin{block}{A suite, not only an index}
+  \begin{block}{A Suite, Not Only an Index}
     \small OpenSearch combines a document store and search engine with a web interface, ingestion pipelines, and plugins for security, observability, analytics, and machine learning \citep{opensearch_project}.
   \end{block}
   \vspace{0.1cm}
@@ -198,7 +201,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Core mechanism: from event to insight}
+\begin{frame}{Core Mechanism: From Event to Insight}
   \centering
   \begin{tikzpicture}[
     node distance=0.35cm,
@@ -230,7 +233,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Distributed architecture}
+\begin{frame}{Distributed Architecture}
   \begin{columns}[T,onlytextwidth]
     \column{0.52\textwidth}
       \centering
@@ -250,39 +253,43 @@
         \draw[arrow] (b) -| (merge);
       \end{tikzpicture}
     \column{0.41\textwidth}
-      \begin{block}{Key ideas}
+      \begin{block}{Key Ideas}
         \begin{itemize}
           \item A cluster contains nodes with different roles.
           \item An index is split into shards distributed across nodes.
           \item Each shard is itself a Lucene index.
           \item Replicas keep additional copies and can serve searches.
-          \item The coordinator gathers shard results before returning one response.
+          \item The coordinator gathers results from shards before returning a single response.
         \end{itemize}
       \end{block}
   \end{columns}
-  \small OpenSearch uses this architecture to scale beyond one machine while keeping the client API consistent. The same model works in a local Docker demo and a larger cluster \citep{opensearch_project,opensearch_operations}.
+  \begin{block}{Scaling}
+        \begin{itemize}
+          \item OpenSearch uses this architecture to scale beyond one machine while keeping the client API consistent. The same model works in a local Docker demo and a larger cluster \citep{opensearch_project,opensearch_operations}.
+        \end{itemize}
+      \end{block}
 \end{frame}
 
-\begin{frame}{What stands out about OpenSearch}
+\begin{frame}{What Stands Out About OpenSearch?}
   \begin{columns}[T,onlytextwidth]
     \column{0.48\textwidth}
-      \begin{block}{Open foundation}
+      \begin{block}{Open Foundation}
         Apache 2.0 licensing, public repositories, and community contribution make the platform modifiable and portable \citep{opensearch_project}.
       \end{block}
-      \begin{block}{One data path}
+      \begin{block}{One Data Path}
         Search, aggregations, visualizations, alerts, access control, and machine learning can operate on the same indexed records.
       \end{block}
     \column{0.48\textwidth}
-      \begin{block}{Search beyond keywords}
+      \begin{block}{Search Beyond Keywords}
         OpenSearch supports keyword search, vector search, semantic search, and hybrid search through its search plugins \citep{opensearch_search}.
       \end{block}
-      \begin{block}{Operational focus}
+      \begin{block}{Operational Focus}
         Observability integrations use logs, traces, metrics, Data Prepper, OpenTelemetry, and Dashboards in one workflow \citep{opensearch_ingestion}.
       \end{block}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Capabilities across the stack}
+\begin{frame}{Capabilities Across the Stack}
   \small
   \begin{tabular}{@{}p{0.23\textwidth}p{0.33\textwidth}p{0.34\textwidth}@{}}
     \toprule
@@ -301,46 +308,46 @@
   \end{alertblock}
 \end{frame}
 
-\begin{frame}{Operational features for IoT}
+\begin{frame}{Operational Features for IoT}
   \begin{columns}[T,onlytextwidth]
     \column{0.31\textwidth}
       \begin{block}{Retention}
         Index State Management can roll over, make data read-only, snapshot it, or delete it when a policy condition is met \citep{opensearch_operations}.
       \end{block}
     \column{0.31\textwidth}
-      \begin{block}{Access control}
+      \begin{block}{Access Control}
         Document-level security can restrict a user to one site, building, device group, or tenant while the cluster remains shared.
         \citep{opensearch_security}
       \end{block}
     \column{0.31\textwidth}
-      \begin{block}{Location-aware search}
+      \begin{block}{Location-aware Search}
         A \texttt{geo\_point} field enables radius, bounding-box, and geofence-style queries for vehicles and mobile assets \citep{opensearch_geo}.
       \end{block}
   \end{columns}
   \medskip
-  \begin{alertblock}{Design implication}
-    IoT schemas should plan for time, identity, ownership, and location at ingestion time. Those fields determine which operational features are available later.
+  \begin{alertblock}{Design Implication}
+    IoT schemas should plan for time, identity, ownership, and location at ingestion time.
   \end{alertblock}
 \end{frame}
 
-\begin{frame}{IoT use cases}
+\begin{frame}{IoT Use Cases}
   \begin{columns}[T,onlytextwidth]
     \column{0.31\textwidth}
-      \begin{block}{Smart buildings}
+      \begin{block}{Smart Buildings}
         \begin{itemize}
           \item Temperature, humidity, occupancy, and energy readings
           \item Room-level dashboards and comfort alerts
         \end{itemize}
       \end{block}
     \column{0.31\textwidth}
-      \begin{block}{Industrial equipment}
+      \begin{block}{Industrial Equipment}
         \begin{itemize}
           \item Vibration, current, pressure, and maintenance events
           \item Search incidents and detect drift over time
         \end{itemize}
       \end{block}
     \column{0.31\textwidth}
-      \begin{block}{Connected mobility}
+      \begin{block}{Connected Mobility}
         \begin{itemize}
           \item Vehicle telemetry, routes, faults, and battery state
           \item Fleet-wide filters, distance queries, and per-vehicle investigation
@@ -348,12 +355,14 @@
       \end{block}
   \end{columns}
   \medskip
-  \begin{alertblock}{Why OpenSearch fits IoT}
+  \begin{alertblock}{Why OpenSearch fits IoT?}
     IoT teams need both time-series aggregation and investigation of messy event text. OpenSearch keeps those paths in the same document and dashboard workflow.
   \end{alertblock}
 \end{frame}
 
-\begin{frame}{IoT reference architecture}
+
+
+\begin{frame}{IoT Reference Architecture}
   \centering
   \begin{tikzpicture}[
     node distance=0.3cm,
@@ -376,13 +385,34 @@
     \item Normalize units and location names during ingestion.
     \item Choose mappings that match the questions operators need to ask.
   \end{itemize}
-  \small This pattern follows OpenSearch's documented ingestion path for logs, traces, and metrics, adapted here to sensor events \citep{opensearch_ingestion}.
 \end{frame}
 
-\begin{frame}{Live demo: what to look for}
+\begin{frame}{Demo Data and Scope}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+      \begin{block}{Data}
+        \begin{itemize}
+          \item UCI Appliances Energy Prediction dataset\citep{uci_appliances}
+          \item 19,735 timestamped observations from January--May 2016
+          \item Temperature, humidity, energy, location, and derived measures
+          \item Synthetic message text is generated from measured fields
+        \end{itemize}
+      \end{block}
+    \column{0.47\textwidth}
+      \begin{alertblock}{What the demo proves?}
+        \begin{itemize}
+          \item JSON documents can combine text and typed measurements.
+          \item Queries and aggregations can feed Dashboards.
+          \item Document-level security can limit a user's view.
+        \end{itemize}
+      \end{alertblock}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Live Demo}
   \begin{columns}[T,onlytextwidth]
     \column{0.63\textwidth}
-      \begin{block}{The demo question}
+      \begin{block}{The Demo Question}
         How does one IoT record become searchable, visual, and access-controlled?
       \end{block}
       \begin{enumerate}\small
@@ -402,7 +432,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Demo screens}
+\begin{frame}{Live Demo}
   \begin{columns}[T,onlytextwidth]
     \column{0.49\textwidth}
       \centering
@@ -422,7 +452,7 @@
   {\scriptsize The screens connect the same indexed IoT records to inspection, aggregation, and explanation.}
 \end{frame}
 
-\begin{frame}{Features shown in the demo}
+\begin{frame}{Features Shown in the Demo}
   
   \begin{tabular}{@{}p{0.27\textwidth}p{0.28\textwidth}p{0.35\textwidth}@{}}
     \toprule
@@ -438,28 +468,7 @@
   \end{tabular}
 \end{frame}
 
-\begin{frame}{Demo data and scope}
-  \begin{columns}[T,onlytextwidth]
-    \column{0.49\textwidth}
-      \begin{block}{Data}
-        \begin{itemize}
-          \item UCI Appliances Energy Prediction dataset
-          \item 19,735 timestamped observations from January--May 2016
-          \item Temperature, humidity, energy, location, and derived measures
-          \item Synthetic message text is generated from measured fields
-        \end{itemize}
-      \end{block}
-    \column{0.47\textwidth}
-      \begin{alertblock}{What the demo proves}
-        \begin{itemize}
-          \item JSON documents can combine text and typed measurements.
-          \item Queries and aggregations can feed Dashboards.
-          \item Document-level security can limit a user's view.
-        \end{itemize}
-      \end{alertblock}
-  \end{columns}
-  \small The demo illustrates the platform mechanism. It is not a live sensor deployment or a production sizing benchmark \citep{uci_appliances}.
-\end{frame}
+
 
 {%
 \usebackgroundtemplate{%
@@ -499,7 +508,7 @@
 }%
 \begin{frame}
   \centering
-  \Huge Questions?\par
+  \Huge Thank you! \\ Questions?\par
   \vspace{0.9cm}
   \Large \href{https://github.com/IuliaCipleu/OpenSearch-Demo}{\faGithub\ \texttt{https://github.com/IuliaCipleu/OpenSearch-Demo}}
 \end{frame}
