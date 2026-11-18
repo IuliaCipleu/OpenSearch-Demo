@@ -118,7 +118,7 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Why OpenSearch Was Created?}
+\begin{frame}{Why OpenSearch Was Created}
   \begin{columns}[T,onlytextwidth]
     \column{0.49\textwidth}
       \begin{block}{The Motivation}
@@ -142,7 +142,7 @@
   \end{block}
 \end{frame}
 
-\begin{frame}{What Made OpenSearch Possible?}
+\begin{frame}{What Made OpenSearch Possible}
   \begin{columns}[T,onlytextwidth]
     \column{0.48\textwidth}
       \begin{block}{Search Foundations}
@@ -164,7 +164,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{What OpenSearch Is?}
+\begin{frame}{What OpenSearch Is}
   \vspace{-0.3cm}
   \begin{block}{A Suite, Not Only an Index}
     \small OpenSearch combines a document store and search engine with a web interface, ingestion pipelines, and plugins for security, observability, analytics, and machine learning \citep{opensearch_project}.
@@ -270,7 +270,7 @@
       \end{block}
 \end{frame}
 
-\begin{frame}{What Stands Out About OpenSearch?}
+\begin{frame}{What Stands Out About OpenSearch}
   \begin{columns}[T,onlytextwidth]
     \column{0.48\textwidth}
       \begin{block}{Open Foundation}
@@ -355,7 +355,7 @@
       \end{block}
   \end{columns}
   \medskip
-  \begin{alertblock}{Why OpenSearch fits IoT?}
+  \begin{alertblock}{Why OpenSearch Fits IoT}
     IoT teams need both time-series aggregation and investigation of messy event text. OpenSearch keeps those paths in the same document and dashboard workflow.
   \end{alertblock}
 \end{frame}
@@ -392,14 +392,15 @@
     \column{0.49\textwidth}
       \begin{block}{Data}
         \begin{itemize}
-          \item UCI Appliances Energy Prediction dataset\citep{uci_appliances}
-          \item 19,735 timestamped observations from January--May 2016
+          \item UCI Appliances Energy Prediction dataset \citep{uci_appliances}
+          \item 19,735 raw timestamped observations from January--May 2016
+          \item 197,350 location documents across 10 sensors in the indexed demo view
           \item Temperature, humidity, energy, location, and derived measures
           \item Synthetic message text is generated from measured fields
         \end{itemize}
       \end{block}
     \column{0.47\textwidth}
-      \begin{alertblock}{What the demo proves?}
+      \begin{alertblock}{What the Demo Proves}
         \begin{itemize}
           \item JSON documents can combine text and typed measurements.
           \item Queries and aggregations can feed Dashboards.
@@ -409,7 +410,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Live Demo}
+\begin{frame}{Live Demo: Assistant}
   \begin{columns}[T,onlytextwidth]
     \column{0.63\textwidth}
       \begin{block}{The Demo Question}
@@ -422,6 +423,7 @@
         \item Open \texttt{uci-location-readings} and its typed fields.
         \item Search \texttt{message}, filter by location or temperature.
         \item Compare the admin and \texttt{kitchen\_admin} views.
+        \item Ask for daily temperature, humidity, dew point, and comfort score.
         \item Run semantic search and inspect the returned records.
       \end{enumerate}
     \column{0.34\textwidth}
@@ -432,7 +434,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Live Demo}
+\begin{frame}{Live Demo: Dashboard + Dev Tools}
   \begin{columns}[T,onlytextwidth]
     \column{0.49\textwidth}
       \centering
@@ -453,7 +455,6 @@
 \end{frame}
 
 \begin{frame}{Features Shown in the Demo}
-  
   \begin{tabular}{@{}p{0.27\textwidth}p{0.28\textwidth}p{0.35\textwidth}@{}}
     \toprule
     \textbf{Feature} & \textbf{Where it appears} & \textbf{How to show it}\\
@@ -462,7 +463,7 @@
     Document-level security and tenants & Dashboards login & Sign in as \texttt{kitchen\_admin} and compare the shared view with the kitchen-only view.\\
     Neural search & Semantic-search page & Run a neural query against the embedding index and inspect the returned records.\\
     Text and field search & Search / Dev Tools & Query the \texttt{message}, \texttt{location}, and measurement fields in the UCI index.\\
-    Time-series aggregation and dashboards & Dev Tools + IoT Dashboard & Run weekly min/max temperature buckets, then plot them with humidity trends.\\
+    Time-series aggregation and dashboards & Dev Tools + IoT Dashboard & Run daily or weekly min/max/average buckets for temperature, humidity, and dew point; compare comfort scores.\\
     Message-text analysis & \texttt{message} field & Search generated sensor descriptions to show why text fields complement numeric readings.\\
     \bottomrule
   \end{tabular}
