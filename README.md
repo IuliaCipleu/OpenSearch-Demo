@@ -115,6 +115,39 @@ GET /uci-location-readings/_search
 }
 ```
 
+### Min/max temperature over time
+
+```http
+GET /uci-location-readings/_search
+{
+  "size": 0,
+  "query": {
+    "bool": {
+      "filter": [
+        { "exists": { "field": "@timestamp" } },
+        { "exists": { "field": "temperature_c" } }
+      ]
+    }
+  },
+  "aggs": {
+    "temperature_over_time": {
+      "date_histogram": {
+        "field": "@timestamp",
+        "calendar_interval": "day",
+        "min_doc_count": 1
+      },
+      "aggs": {
+        "min_temperature": { "min": { "field": "temperature_c" } },
+        "max_temperature": { "max": { "field": "temperature_c" } }
+      }
+    }
+  }
+}
+```
+
+The response contains one timestamped bucket per day. In Dashboards, use the
+bucket timestamp as the x-axis and the two metric values as min/max series.
+
 ### Find statistically unusual message tokens
 
 ```http
@@ -195,7 +228,8 @@ POST /_plugins/_ml/models/_register?deploy=true
 ```
 
 The live Assistant uses a read-only `conversational_flow` with UCI search
-aggregations, message `significant_text`, and an `MLModelTool`. Store its root
+aggregations, a compact weekly temperature time series, message
+`significant_text`, and an `MLModelTool`. Store its root
 agent ID in `.plugins-ml-config`:
 
 ```powershell
@@ -205,6 +239,9 @@ $body | docker exec -i opensearch-node1 sh -lc "curl -sk --cert /usr/share/opens
 
 Reload Dashboards and start a new Assistant conversation after changing the
 root agent. The Assistant is read-only and scoped to the UCI indexes above.
+For a compact chat response, ask for the weekly minimum and maximum
+temperature over time. Use the time-series query above when you need daily
+points for a line chart in Dashboards.
 
 ## Presentation
 

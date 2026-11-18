@@ -8,6 +8,7 @@
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{hyperref}
 \usepackage{graphicx}
+\usepackage{fontawesome5}
 \usetikzlibrary{positioning,arrows.meta,calc}
 
 \usetheme{Boadilla}
@@ -31,6 +32,9 @@
 \setbeamercolor{subtitle}{fg=opensearchmint}
 \setbeamercolor{block title}{fg=white,bg=opensearchblue}
 \setbeamercolor{block body}{fg=primary,bg=neutral}
+\setbeamercolor{block title alerted}{fg=white,bg=opensearchdeep}
+\setbeamercolor{block body alerted}{fg=primary,bg=opensearchmint!12}
+\setbeamercolor{alerted text}{fg=opensearchdeep}
 \setbeamercolor{item}{fg=opensearchmint}
 \setbeamercolor{author in head/foot}{fg=primary,bg=neutral}
 \setbeamercolor{date in head/foot}{fg=primary,bg=neutral}
@@ -47,8 +51,8 @@
   }%
 }
 
-\title[OpenSearch]{OpenSearch: from search engine to IoT analytics platform}
-\subtitle{History, mechanisms, capabilities, and a short live demo}
+\title[OpenSearch]{OpenSearch}
+\subtitle{From Search Engine to IoT Analytics Platform}
 \author{Iulia-Olivia Cipleu}
 \institute{Internet of Things Seminar}
 \date{\today}
@@ -111,7 +115,7 @@
   \begin{itemize}
     \item OpenSearch began as an open-source fork of Elasticsearch and Kibana.
     \item The project kept the search-and-analytics foundation while opening the full codebase and roadmap to community contribution.
-    \item The first production release was OpenSearch 1.0 in July 2021 under the Apache License 2.0 \citep{opensearch_about,opensearch_history}.
+    \item The first production release was OpenSearch 1.0 in July 2021 under the Apache License 2.0 \citep{opensearch_project}.
   \end{itemize}
 \end{frame}
 
@@ -120,7 +124,7 @@
     \column{0.49\textwidth}
       \begin{block}{The immediate motivation}
         A widely used search ecosystem needed a fully open-source path after licensing changes around Elasticsearch.
-        OpenSearch provided a compatible starting point and a separate project direction \citep{opensearch_history}.
+        OpenSearch provided a compatible starting point and a separate project direction \citep{opensearch_project}.
       \end{block}
     \column{0.47\textwidth}
       \begin{block}{The longer-term goal}
@@ -132,7 +136,7 @@
       \end{block}
   \end{columns}
   \medskip
-  \textbf{Result:} OpenSearch is both a product and a community project, with plugins and integrations that can evolve around the core \citep{opensearch_about}.
+  \textbf{Result:} OpenSearch is both a product and a community project, with plugins and integrations that can evolve around the core \citep{opensearch_project}.
 \end{frame}
 
 \begin{frame}{What made OpenSearch possible}
@@ -149,7 +153,7 @@
       \begin{block}{Systems foundations}
         \begin{itemize}
           \item Distributed nodes and shards spread storage and query work.
-          \item Each shard is itself a Lucene index, so the distributed layer builds on the same search primitive \citep{lucene,opensearch_intro}.
+          \item Each shard is itself a Lucene index, so the distributed layer builds on the same search primitive \citep{lucene,opensearch_project}.
           \item Replicas support resilience and additional search capacity.
           \item Containers, cloud infrastructure, and open-source tooling made local and large deployments practical.
         \end{itemize}
@@ -158,9 +162,11 @@
 \end{frame}
 
 \begin{frame}{What OpenSearch is}
+  \vspace{-0.3cm}
   \begin{block}{A suite, not only an index}
-    OpenSearch combines a document store and search engine with a web interface, ingestion pipelines, and plugins for security, observability, analytics, and machine learning \citep{opensearch_about}.
+    \small OpenSearch combines a document store and search engine with a web interface, ingestion pipelines, and plugins for security, observability, analytics, and machine learning \citep{opensearch_project}.
   \end{block}
+  \vspace{0.1cm}
   \begin{center}
     \begin{tikzpicture}[
       box/.style={draw=opensearchblue,fill=neutral,rounded corners,thick,align=center,minimum width=3.0cm,minimum height=1.0cm},
@@ -169,19 +175,34 @@
       \node[box] (prep) {Data Prepper\\\small collect, transform};
       \node[box,right=of prep] (os) {OpenSearch\\\small store, index, query};
       \node[box,right=of os] (dash) {Dashboards\\\small explore, visualize};
-      \node[box,right=of dash] (plugins) {Plugins\\\small security, ML, alerts};
+      \node[box,below=0.55cm of os] (plugins) {Plugins\\\small security, ML, alerts};
       \draw[arrow] (prep) -- (os);
       \draw[arrow] (os) -- (dash);
       \draw[arrow] (os) -- (plugins);
     \end{tikzpicture}
   \end{center}
-  \small Data Prepper pipelines can filter, enrich, transform, and normalize events before each event becomes an OpenSearch document \citep{opensearch_dataprepper}.
+  \vspace{0.05cm}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.31\textwidth}
+      \begin{block}{\small Ingest}
+        \scriptsize Filter, enrich, transform, and normalize events before indexing. \citep{opensearch_ingestion}
+      \end{block}
+    \column{0.31\textwidth}
+      \begin{block}{\small Search}
+        \scriptsize Combine keyword, structured, vector, and time-based queries over the same records.
+      \end{block}
+    \column{0.31\textwidth}
+      \begin{block}{\small Operate}
+        \scriptsize Explore in Dashboards, enforce access control, and extend the platform with plugins.
+      \end{block}
+  \end{columns}
 \end{frame}
 
 \begin{frame}{Core mechanism: from event to insight}
   \centering
   \begin{tikzpicture}[
-    box/.style={draw=opensearchblue,fill=white,rounded corners,thick,align=center,minimum width=2.55cm,minimum height=0.95cm},
+    node distance=0.35cm,
+    box/.style={draw=opensearchblue,fill=white,rounded corners,thick,align=center,font=\small,text width=2.15cm,minimum width=2.15cm,minimum height=0.92cm},
     arrow/.style={-Latex,very thick,draw=opensearchmint}
   ]
     \node[box] (event) {JSON event};
@@ -204,7 +225,7 @@
     \column{0.48\textwidth}
       \begin{itemize}
         \item Aggregations calculate counts, averages, percentiles, and trends.
-        \item The same documents can power an API response and a visual dashboard \citep{opensearch_mappings,opensearch_query_dsl}.
+        \item The same documents can power an API response and a visual dashboard \citep{opensearch_core}.
       \end{itemize}
   \end{columns}
 \end{frame}
@@ -239,24 +260,24 @@
         \end{itemize}
       \end{block}
   \end{columns}
-  \small OpenSearch uses this architecture to scale beyond one machine while keeping the client API consistent. The same model works in a local Docker demo and a larger cluster \citep{opensearch_intro,opensearch_cluster}.
+  \small OpenSearch uses this architecture to scale beyond one machine while keeping the client API consistent. The same model works in a local Docker demo and a larger cluster \citep{opensearch_project,opensearch_operations}.
 \end{frame}
 
 \begin{frame}{What stands out about OpenSearch}
   \begin{columns}[T,onlytextwidth]
     \column{0.48\textwidth}
       \begin{block}{Open foundation}
-        Apache 2.0 licensing, public repositories, and community contribution make the platform modifiable and portable \citep{opensearch_about}.
+        Apache 2.0 licensing, public repositories, and community contribution make the platform modifiable and portable \citep{opensearch_project}.
       \end{block}
       \begin{block}{One data path}
         Search, aggregations, visualizations, alerts, access control, and machine learning can operate on the same indexed records.
       \end{block}
     \column{0.48\textwidth}
       \begin{block}{Search beyond keywords}
-        OpenSearch supports keyword search, vector search, semantic search, and hybrid search through its search plugins \citep{opensearch_search,opensearch_vector}.
+        OpenSearch supports keyword search, vector search, semantic search, and hybrid search through its search plugins \citep{opensearch_search}.
       \end{block}
       \begin{block}{Operational focus}
-        Observability integrations use logs, traces, metrics, Data Prepper, OpenTelemetry, and Dashboards in one workflow \citep{opensearch_observability}.
+        Observability integrations use logs, traces, metrics, Data Prepper, OpenTelemetry, and Dashboards in one workflow \citep{opensearch_ingestion}.
       \end{block}
   \end{columns}
 \end{frame}
@@ -276,19 +297,19 @@
     \bottomrule
   \end{tabular}
   \vspace{0.35cm}
-  \small Search and vector capabilities are exposed through APIs and plugins, while Dashboards provides the interactive user layer \citep{opensearch_dashboards,opensearch_search,opensearch_vector}.
+  \small Search and vector capabilities are exposed through APIs and plugins, while Dashboards provides the interactive user layer \citep{opensearch_core,opensearch_search}.
 \end{frame}
 
 \begin{frame}{Operational features for IoT}
   \begin{columns}[T,onlytextwidth]
     \column{0.31\textwidth}
       \begin{block}{Retention}
-        Index State Management can roll over, make data read-only, snapshot it, or delete it when a policy condition is met \citep{opensearch_ism}.
+        Index State Management can roll over, make data read-only, snapshot it, or delete it when a policy condition is met \citep{opensearch_operations}.
       \end{block}
     \column{0.31\textwidth}
       \begin{block}{Access control}
         Document-level security can restrict a user to one site, building, device group, or tenant while the cluster remains shared.
-        \citep{opensearch_dls,opensearch_tenants}
+        \citep{opensearch_security}
       \end{block}
     \column{0.31\textwidth}
       \begin{block}{Location-aware search}
@@ -353,43 +374,66 @@
     \item Normalize units and location names during ingestion.
     \item Choose mappings that match the questions operators need to ask.
   \end{itemize}
-  \small This pattern follows OpenSearch's documented ingestion path for logs, traces, and metrics, adapted here to sensor events \citep{opensearch_dataprepper,opensearch_observability}.
+  \small This pattern follows OpenSearch's documented ingestion path for logs, traces, and metrics, adapted here to sensor events \citep{opensearch_ingestion}.
 \end{frame}
 
 \begin{frame}{Live demo: what to look for}
-  \begin{block}{The demo question}
-    How can one indexed IoT record support search, a time-based view, and a restricted user view?
-  \end{block}
-  \begin{enumerate}
-    \item Open the local OpenSearch and Dashboards containers.
-    \item Show the two nodes and shard allocation in Dev Tools.
-    \item Show the location-readings index and its typed fields.
-    \item Search generated sensor descriptions and filter by location or temperature.
-    \item Open a dashboard with a time-series aggregation.
-    \item Sign in as the kitchen account and show document-level access.
-    \item If prepared, run the semantic-search page and explain that it uses neural search.
-  \end{enumerate}
-  \medskip
-  \textbf{Live note:} the dataset is historical, so select a date range inside January--May 2016 \citep{uci_appliances}.
+  \begin{columns}[T,onlytextwidth]
+    \column{0.63\textwidth}
+      \begin{block}{The demo question}
+        How does one IoT record become searchable, visual, and access-controlled?
+      \end{block}
+      \begin{enumerate}\small
+        \setlength{\itemsep}{0.16em}
+        \item Start the local OpenSearch and Dashboards containers.
+        \item Inspect the two nodes and shard allocation in Dev Tools.
+        \item Open \texttt{uci-location-readings} and its typed fields.
+        \item Search \texttt{message}, filter by location or temperature.
+        \item Compare the admin and \texttt{kitchen\_admin} views.
+        \item Run semantic search and inspect the returned records.
+      \end{enumerate}
+    \column{0.34\textwidth}
+      \centering
+      \includegraphics[height=0.63\textheight,keepaspectratio]{figs/agent.png}
+      \par\vspace{0.05cm}
+      {\scriptsize\textbf{Assistant:} natural-language exploration}
+  \end{columns}
 \end{frame}
 
-\begin{frame}{Which features fit the current demo?}
-  \scriptsize
+\begin{frame}{Demo screens}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+      \centering
+      {\small\textbf{IoT Dashboard}}\par\vspace{0.12cm}
+      \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{figs/dashboard.png}
+      \par\vspace{0.08cm}
+      {\scriptsize Filters, KPI tiles, and temperature--humidity trends}
+    \column{0.49\textwidth}
+      \centering
+      {\small\textbf{Dev Tools}}\par\vspace{0.12cm}
+      \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{figs/dev_tools.png}
+      \par\vspace{0.08cm}
+      {\scriptsize Cluster checks, mappings, queries, and ML output}
+  \end{columns}
+  \vfill
+  \centering
+  {\scriptsize The screens connect the same indexed IoT records to inspection, aggregation, and explanation.}
+\end{frame}
+
+\begin{frame}{Features shown in the demo}
+  
   \begin{tabular}{@{}p{0.27\textwidth}p{0.28\textwidth}p{0.35\textwidth}@{}}
     \toprule
-    \textbf{Feature} & \textbf{Status} & \textbf{How to show it}\\
+    \textbf{Feature} & \textbf{Where it appears} & \textbf{How to show it}\\
     \midrule
-    Shards and local-to-cluster scaling & Ready now & Use the existing two-node Compose cluster; show nodes and shard allocation in Dev Tools.\\
-    Document-level security and tenants & Ready now & Sign in as \texttt{kitchen\_admin}; compare all locations with the kitchen-only view.\\
-    Neural search & Available after setup & The semantic-search service already sends a neural query against the embedding index.\\
-    Hybrid search & Small extension & Add a keyword clause plus the neural clause and a search pipeline that combines scores.\\
-    Data Prepper & Conceptual today & The project currently ingests with Python; Data Prepper would require a pipeline and a Compose service.\\
-    Retention policies & Small extension & Create an ISM policy through REST/Python, attach it to a demo index, and optionally show its state in Index Management.\\
-    Geospatial search & Small data-model change & Add a \texttt{geo\_point} field, coordinates, and a radius query. Current documents only have location names.\\
+    Shards and local-to-cluster scaling & Dev Tools & Show the two-node Compose cluster, node list, and shard allocation.\\
+    Document-level security and tenants & Dashboards login & Sign in as \texttt{kitchen\_admin} and compare the shared view with the kitchen-only view.\\
+    Neural search & Semantic-search page & Run a neural query against the embedding index and inspect the returned records.\\
+    Text and field search & Search / Dev Tools & Query the \texttt{message}, \texttt{location}, and measurement fields in the UCI index.\\
+    Time-series aggregation and dashboards & Dev Tools + IoT Dashboard & Run weekly min/max temperature buckets, then plot them with humidity trends.\\
+    Message-text analysis & \texttt{message} field & Search generated sensor descriptions to show why text fields complement numeric readings.\\
     \bottomrule
   \end{tabular}
-  \vspace{0.35cm}
-  \small The strongest live additions are shard allocation, the restricted account, and the existing neural-search walkthrough. Hybrid, Data Prepper, ISM, and geospatial search are better presented as extensions unless you prepare them before the seminar.
 \end{frame}
 
 \begin{frame}{Demo data and scope}
@@ -415,25 +459,48 @@
   \small The demo illustrates the platform mechanism. It is not a live sensor deployment or a production sizing benchmark \citep{uci_appliances}.
 \end{frame}
 
-\begin{frame}{Takeaways}
+{%
+\usebackgroundtemplate{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[inner sep=0pt,opacity=0.24] at (current page.center) {\includegraphics[width=\paperwidth,height=\paperheight]{figs/background.png}};
+  \end{tikzpicture}%
+}%
+\begin{frame}{Conclusion}
   \begin{itemize}
     \item OpenSearch emerged from the need for an open, community-driven search and analytics stack.
     \item Lucene, distributed shards, JSON APIs, and cloud-native deployment make the platform practical.
-    \item Its distinctive value is the combination of search, analytics, observability, security, and AI search.
+    \item Its distinctive value lies in combining search, analytics, observability, security, and AI search.
     \item IoT teams can use the same path from device event to indexed record to dashboard or alert.
     \item The live demo shows that path on a small smart-home dataset.
   \end{itemize}
 \end{frame}
+}%
 
+{%
+\usebackgroundtemplate{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[inner sep=0pt,opacity=0.24] at (current page.center) {\includegraphics[width=\paperwidth,height=\paperheight]{figs/background.png}};
+  \end{tikzpicture}%
+}%
 \begin{frame}[allowframebreaks]{References}
   \small
   \bibliographystyle{unsrtnat}
   \bibliography{references}
 \end{frame}
+}%
 
+{%
+\usebackgroundtemplate{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[inner sep=0pt,opacity=0.24] at (current page.center) {\includegraphics[width=\paperwidth,height=\paperheight]{figs/background.png}};
+  \end{tikzpicture}%
+}%
 \begin{frame}
   \centering
-  \Huge Questions?
+  \Huge Questions?\par
+  \vspace{0.9cm}
+  \Large \href{https://github.com/IuliaCipleu/OpenSearch-Demo}{\faGithub\ \texttt{https://github.com/IuliaCipleu/OpenSearch-Demo}}
 \end{frame}
+}%
 
 \end{document}
