@@ -11,6 +11,9 @@ services:
       - bootstrap.memory_lock=true  # along with the memlock settings below, disables swapping
       - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m  # minimum and maximum Java heap size, recommend setting both to 50% of system RAM
       - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${OPENSEARCH_INITIAL_ADMIN_PASSWORD}    # Sets the demo admin user password when using demo configuration, required for OpenSearch 2.12 and higher
+      - plugins.ml_commons.agent_framework_enabled=true
+      - plugins.ml_commons.rag_pipeline_feature_enabled=true
+      - plugins.ml_commons.connector.private_ip_enabled=true
     ulimits:
       memlock:
         soft: -1
@@ -36,6 +39,9 @@ services:
       - bootstrap.memory_lock=true
       - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
       - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+      - plugins.ml_commons.agent_framework_enabled=true
+      - plugins.ml_commons.rag_pipeline_feature_enabled=true
+      - plugins.ml_commons.connector.private_ip_enabled=true
     ulimits:
       memlock:
         soft: -1
@@ -48,7 +54,7 @@ services:
     networks:
       - opensearch-net
   opensearch-dashboards:
-    image: opensearchproject/opensearch-dashboards:3
+    build: ./opensearch-dashboards
     container_name: opensearch-dashboards
     ports:
       - 5601:5601
@@ -72,10 +78,30 @@ services:
       - opensearch-node1
     networks:
       - opensearch-net
-
+  ollama:
+    image: ollama/ollama:latest
+    container_name: opensearch-ollama
+    ports:
+      - 11434:11434
+    volumes:
+      - ollama-data:/root/.ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+    gpus: all
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama serve & server_pid=$$!; until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull \"$$OLLAMA_MODEL\"; wait $$server_pid"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - opensearch-net
 volumes:
   opensearch-data1:
   opensearch-data2:
+  ollama-data:
 
 networks:
   opensearch-net:

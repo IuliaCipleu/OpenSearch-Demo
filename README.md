@@ -205,7 +205,7 @@ Keep `.env` private and do not commit it.
 From the repository folder in PowerShell:
 
 ```powershell
-docker compose up -d
+docker compose up -d --build
 docker compose ps
 ```
 
@@ -213,6 +213,110 @@ Wait until both OpenSearch nodes and Dashboards show as running before continuin
 The importer also checks cluster health and waits up to 90 seconds for OpenSearch
 to become ready; if it is still starting after that, check
 `docker compose logs opensearch-node1 opensearch-node2`.
+
+### Local generative model
+
+The Compose setup also starts Ollama and pulls the local `qwen3:4b` chat model
+into the persistent `ollama-data` volume. The first startup downloads roughly
+2.5 GB and can take several minutes. The service is available to the other
+containers at `http://ollama:11434`.
+
+To watch the initial model download, use `docker compose logs -f ollama`.
+The Compose file requests all available Docker GPU resources; if Docker
+Desktop is not configured for GPU passthrough, remove the `gpus: all` line and
+the model will run on CPU instead.
+
+The default model can be changed before startup by adding, for example,
+`OLLAMA_MODEL=qwen3:8b` to `.env`. The connector request below must use the
+same model name.
+
+The Dashboards image enables the OpenSearch Assistant UI, and the OpenSearch
+nodes enable the ML Commons agent and RAG features. To connect the Assistant to
+Qwen3, open **Dev Tools** as `admin` after the services are ready and run the
+following requests. Keep the returned connector ID and model ID for the
+Assistant setup.
+
+```http
+PUT _cluster/settings
+{
+  "persistent": {
+    "plugins.ml_commons.connector.private_ip_enabled": true,
+    "plugins.ml_commons.trusted_connector_endpoints_regex": [
+      "^http://ollama:11434/.*$"
+    ]
+  }
+}
+```
+
+```http
+POST _plugins/_ml/connectors/_create
+{
+  "name": "Ollama Qwen3 4B",
+  "description": "Local Qwen3 chat model for the OpenSearch Assistant",
+  "version": "1.0",
+  "protocol": "http",
+  "parameters": {
+    "endpoint": "ollama:11434",
+    "model": "qwen3:4b"
+  },
+  "credential": {
+    "openAI_key": "local"
+  },
+  "client_config": {
+    "read_timeout": 300
+  },
+  "actions": [
+    {
+      "action_type": "predict",
+      "method": "POST",
+      "url": "http://${parameters.endpoint}/v1/chat/completions",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer ${credential.openAI_key}"
+      },
+      "request_body": "{ \"model\": \"${parameters.model}\", \"messages\": [{\"role\":\"developer\",\"content\":\"${parameters.system_prompt:-You are a helpful assistant.}\"},${parameters._chat_history:-}{\"role\":\"user\",\"content\":\"${parameters.prompt}\"}${parameters._interactions:-}], \"reasoning_effort\":\"low\"${parameters.tool_configs:-}}"
+    }
+  ]
+}
+```
+
+Register the model using the `connector_id` returned by the previous request:
+
+```http
+POST _plugins/_ml/models/_register?deploy=true
+{
+  "name": "Ollama Qwen3 4B",
+  "function_name": "remote",
+  "description": "Local Qwen3 chat model",
+  "connector_id": "<connector_id>"
+}
+```
+
+The existing `all-MiniLM-L6-v2` model remains the embedding model for semantic
+search. Qwen3 is the separate generative model for natural-language answers
+and PPL generation.
+
+#### Finish the Assistant root-agent configuration
+
+The Assistant panel also needs a root agent; it cannot use a model connector
+by itself. The demo uses a `conversational_flow` agent with `app_type: os_chat`
+and conversation memory, wrapped by a small root `flow` agent. The inner flow
+first gathers index metadata and then asks Qwen3 to summarize it. Save the
+wrapper agent ID in the protected ML configuration index. The demo super-admin
+certificate is available inside the OpenSearch container:
+
+```powershell
+$body = '{"type":"os_chat_root_agent","configuration":{"agent_id":"<root_agent_id>"}}'
+$body | docker exec -i opensearch-node1 sh -lc "curl -sk --cert /usr/share/opensearch/config/kirk.pem --key /usr/share/opensearch/config/kirk-key.pem -H 'Content-Type: application/json' -X PUT https://localhost:9200/.plugins-ml-config/_doc/os_chat --data-binary @-"
+```
+
+Reload Dashboards after this write. This `os_chat` document is the setting
+that tells the UI which root agent to invoke; without it, the panel displays
+“Failed to find config with the provided config id: os_chat”.
+
+The inventory-first flow keeps the live demo reliable with local Qwen3: some
+Qwen3/Ollama tool-call responses encode the tool-call index as `0.0`, while the
+OpenSearch follow-up parser expects an integer.
 
 ## Legacy: load the original fridge-only sample
 
