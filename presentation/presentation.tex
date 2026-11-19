@@ -82,9 +82,9 @@
     \column{0.48\textwidth}
     \begin{block}{The Data Problem}
       \begin{itemize}
-      \item Modern applications produce text, events, logs, traces, metrics, and sensor readings.
-        \item A relational query is excellent for known fields and transactions.
-        \item Operational teams also need free-text investigation and time-based exploration.
+        \item Modern applications produce text, events, logs, traces, metrics, and sensor readings.
+        \item OpenSearch represents each event as a JSON document whose fields receive explicit mappings.
+        \item Text fields need analysis and relevance ranking; numeric and date fields need filtering and aggregation.
         \item IoT adds high event volume, uneven device quality, and many dimensions.
       \end{itemize}
       \end{block}
@@ -113,7 +113,7 @@
   \vspace{0.6cm}
   \begin{itemize}
     \item OpenSearch began as an open-source fork of Elasticsearch and Kibana.
-    \item The project kept the search-and-analytics foundation while opening the full codebase and roadmap to community contribution.
+    \item The project kept the Lucene-based search foundation while adding its own distributed services, REST/JSON APIs, Dashboards, and plugin roadmap.
     \item The first production release was OpenSearch 1.0 in July 2021 under the Apache License 2.0 \citep{opensearch_project}.
   \end{itemize}
 \end{frame}
@@ -123,17 +123,16 @@
     \column{0.49\textwidth}
       \begin{block}{The Motivation}
       \begin{itemize}
-          \item
-        A widely used search ecosystem needed a fully open-source path after licensing changes around Elasticsearch.
-       \item  OpenSearch provided a compatible starting point and a separate project direction \citep{opensearch_project}.
+        \item Licensing changes made a fully open implementation and an independent roadmap important.
+        \item OpenSearch preserved familiar APIs, mappings, query DSL, and Dashboards as a migration starting point \citep{opensearch_project}.
         \end{itemize}
       \end{block}
     \column{0.47\textwidth}
       \begin{block}{The Longer-Term Goal}
         \begin{itemize}
-          \item Keep search, analytics, and Dashboards together.
-          \item Let users modify, extend, and deploy the software across infrastructures.
-          \item Build features through public contribution and a predictable open foundation.
+          \item Keep cluster management, search, analytics, and Dashboards in one stack.
+          \item Let users extend the core through plugins, connectors, and integrations.
+          \item Build features through public contribution on a predictable open foundation.
         \end{itemize}
       \end{block}
   \end{columns}
@@ -147,18 +146,18 @@
     \column{0.48\textwidth}
       \begin{block}{Search Foundations}
         \begin{itemize}
-          \item Apache Lucene supplies indexing, text analysis, and relevance ranking.
-          \item Inverted indexes turn terms into fast lookups instead of scanning every record \citep{lucene}.
-          \item JSON documents and REST APIs make the engine easy to connect to applications.
+          \item Apache Lucene builds inverted-index segments, analyzes text, and computes relevance.
+          \item Mappings choose field types and analyzers, for example \texttt{text}, \texttt{keyword}, numeric, date, or vector.
+          \item JSON documents and REST APIs make the engine easy to connect to applications \citep{lucene,opensearch_core}.
         \end{itemize}
       \end{block}
     \column{0.48\textwidth}
       \begin{block}{Systems Foundations}
         \begin{itemize}
-          \item Distributed nodes and shards spread storage and query work.
-          \item Each shard is itself a Lucene index, so the distributed layer builds on the same search primitive \citep{lucene,opensearch_project}.
-          \item Replicas support resilience and additional search capacity.
-          \item Containers, cloud infrastructure, and open-source tooling made local and large deployments practical.
+          \item An index is split into primary shards, and replicas copy those shards to other nodes.
+          \item Each shard is itself a Lucene index, so the distributed layer reuses the same search primitive \citep{lucene,opensearch_project}.
+          \item A coordinating node routes the request and merges shard-level responses.
+          \item Containers, cloud infrastructure, and open-source tooling make local and large deployments practical.
         \end{itemize}
       \end{block}
   \end{columns}
@@ -167,7 +166,7 @@
 \begin{frame}{What OpenSearch Is}
   \vspace{-0.3cm}
   \begin{block}{A Suite, Not Only an Index}
-    \small OpenSearch combines a document store and search engine with a web interface, ingestion pipelines, and plugins for security, observability, analytics, and machine learning \citep{opensearch_project}.
+    \small OpenSearch exposes a REST/JSON document model around a distributed search core. A cluster stores indexes split into shards, while ingestion pipelines, Dashboards, and plugins add the surrounding platform capabilities \citep{opensearch_project}.
   \end{block}
   \vspace{0.1cm}
   \begin{center}
@@ -188,15 +187,15 @@
   \begin{columns}[T,onlytextwidth]
     \column{0.31\textwidth}
       \begin{block}{\small Ingest}
-        \scriptsize Filter, enrich, transform, and normalize events before indexing. \citep{opensearch_ingestion}
+        \scriptsize Parse, enrich, normalize, and route events before they become indexed documents. \citep{opensearch_ingestion}
       \end{block}
     \column{0.31\textwidth}
       \begin{block}{\small Search}
-        \scriptsize Combine keyword, structured, vector, and time-based queries over the same records.
+        \scriptsize Mappings expose text, keyword, numeric, date, and vector fields to different query types.
       \end{block}
     \column{0.31\textwidth}
       \begin{block}{\small Operate}
-        \scriptsize Explore in Dashboards, enforce access control, and extend the platform with plugins.
+        \scriptsize Dashboards, document-level security, lifecycle policies, alerts, and ML extend the core.
       \end{block}
   \end{columns}
 \end{frame}
@@ -222,15 +221,48 @@
   \begin{columns}[T,onlytextwidth]
     \column{0.48\textwidth}
       \begin{itemize}
-        \item A mapping decides how fields are stored: text, keyword, date, numeric, or vector.
-        \item Text analysis creates terms for relevance-ranked search.
+        \item A mapping decides how fields are indexed: text, keyword, date, numeric, or vector.
+        \item Text analysis turns a message into terms and postings for relevance-ranked search.
       \end{itemize}
     \column{0.48\textwidth}
       \begin{itemize}
-        \item Aggregations calculate counts, averages, percentiles, and trends.
+        \item Aggregations read numeric and date values to calculate counts, averages, percentiles, and trends.
         \item The same documents can power an API response and a visual dashboard \citep{opensearch_core}.
       \end{itemize}
   \end{columns}
+\end{frame}
+
+\begin{frame}{Inside an OpenSearch Shard}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.42\textwidth}
+      \begin{block}{One IoT document}
+        \scriptsize
+        \begin{tabular}{@{}ll@{}}
+          \texttt{@timestamp} & \texttt{date}\\
+          \texttt{location} & \texttt{keyword}\\
+          \texttt{temperature\_c} & \texttt{double}\\
+          \texttt{humidity\_pct} & \texttt{double}\\
+          \texttt{message} & \texttt{text}\\
+          \texttt{embedding} & \texttt{vector}
+        \end{tabular}
+      \end{block}
+      \begin{block}{The mapping decision}
+        \scriptsize A field's type determines how OpenSearch indexes it and which queries, sorts, and aggregations it can support.
+      \end{block}
+    \column{0.54\textwidth}
+      \begin{block}{Lucene structures inside the shard}
+        \begin{itemize}\small
+          \item \textbf{Text}: analysis creates terms stored in an inverted index and postings lists.
+          \item \textbf{Keyword}: exact values support filters, grouping, and sorting.
+          \item \textbf{Numeric/date}: doc values support range queries, aggregations, and time buckets.
+          \item \textbf{Vector}: embeddings support nearest-neighbor or semantic retrieval.
+        \end{itemize}
+      \end{block}
+  \end{columns}
+  \vspace{0.15cm}
+  \begin{alertblock}{Why the shard matters}
+    \small Each primary or replica shard is a Lucene index. Lucene writes immutable segments and merges them in the background, while OpenSearch coordinates which shard should answer the request \citep{lucene,opensearch_core}.
+  \end{alertblock}
 \end{frame}
 
 \begin{frame}{Distributed Architecture}
@@ -288,6 +320,8 @@
       \end{block}
   \end{columns}
 \end{frame}
+
+
 
 \begin{frame}{Capabilities Across the Stack}
   \small
@@ -408,6 +442,33 @@
         \end{itemize}
       \end{alertblock}
   \end{columns}
+\end{frame}
+
+\begin{frame}{Two Model Roles in the Demo}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{block}{Generative Assistant}
+        \textbf{Qwen3:4B} runs locally through Ollama.
+        \begin{itemize}
+          \item Receives the user's question and read-only tool results.
+          \item Explains locations, measurements, aggregations, and trends in natural language.
+          \item Does not search the raw index by itself; the configured tools provide the evidence.
+        \end{itemize}
+      \end{block}
+    \column{0.48\textwidth}
+      \begin{block}{Embedding model for semantic search}
+        The OpenSearch ML Commons model \texttt{WV2l26EBCgMrYmcxar8y} creates vectors.
+        \begin{itemize}
+          \item Encodes the query and sensor message into the same vector space.
+          \item Retrieves semantically similar messages from \texttt{uci-location-readings-semantic}.
+          \item Returns ranked records, not a generated explanation.
+        \end{itemize}
+      \end{block}
+  \end{columns}
+  \vspace{0.15cm}
+  \begin{alertblock}{Separation of roles}
+    \small The embedding model finds relevant records; Qwen3 summarizes structured results. Keeping retrieval and generation separate makes the evidence path inspectable.
+  \end{alertblock}
 \end{frame}
 
 \begin{frame}{Live Demo: Assistant}
