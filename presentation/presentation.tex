@@ -83,8 +83,7 @@
     \begin{block}{The Data Problem}
       \begin{itemize}
         \item Modern applications produce text, events, logs, traces, metrics, and sensor readings.
-        \item OpenSearch represents each event as a JSON document whose fields receive explicit mappings.
-        \item Text fields need analysis and relevance ranking; numeric and date fields need filtering and aggregation.
+        \item OpenSearch represents each event as a JSON document whose fields receive explicit mappings, while numeric and date fields need filtering and aggregation.
         \item IoT adds high event volume, uneven device quality, and many dimensions.
       \end{itemize}
       \end{block}
@@ -390,7 +389,7 @@
   \end{columns}
   \medskip
   \begin{alertblock}{Why OpenSearch Fits IoT}
-    IoT teams need both time-series aggregation and investigation of messy event text. OpenSearch keeps those paths in the same document and dashboard workflow.
+    IoT teams need both time-series aggregation and investigation of messy event text $\Rightarrow$ OpenSearch keeps those paths in the same document and dashboard workflow.
   \end{alertblock}
 \end{frame}
 
@@ -467,11 +466,11 @@
   \end{columns}
   \vspace{0.15cm}
   \begin{alertblock}{Separation of roles}
-    \small The embedding model finds relevant records; Qwen3 summarizes structured results. Keeping retrieval and generation separate makes the evidence path inspectable.
+    \small The embedding model finds relevant records, while Qwen3 summarizes structured results.
   \end{alertblock}
 \end{frame}
 
-\begin{frame}{Live Demo: Assistant}
+\begin{frame}{Live Demo}
   \begin{columns}[T,onlytextwidth]
     \column{0.63\textwidth}
       \begin{block}{The Demo Question}
@@ -495,7 +494,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Live Demo: Dashboard + Dev Tools}
+\begin{frame}{Live Demo}
   \begin{columns}[T,onlytextwidth]
     \column{0.49\textwidth}
       \centering
@@ -515,19 +514,33 @@
   {\scriptsize The screens connect the same indexed IoT records to inspection, aggregation, and explanation.}
 \end{frame}
 
-\begin{frame}{Features Shown in the Demo}
-  \begin{tabular}{@{}p{0.21\textwidth}p{0.27\textwidth}p{0.42\textwidth}@{}}
-    \toprule
-    \textbf{Feature} & \textbf{Where it appears} & \textbf{How to show it}\\
-    \midrule
-    Shards and local-to-cluster scaling & Dev Tools & Show the two-node Compose cluster, node list, and shard allocation.\\
-    Document-level security and tenants & Dashboards login & Sign in as \texttt{kitchen\_admin} and compare the shared view with the kitchen-only view.\\
-    Neural search & Semantic-search page & Run a neural query against the embedding index and inspect the returned records.\\
-    Text and field search & Search / Dev Tools & Query the \texttt{message}, \texttt{location}, and measurement fields in the UCI index.\\
-    Time-series aggregation and dashboards & Dev Tools + IoT Dashboard & Run daily or weekly min/max/average buckets for temperature, humidity, and dew point; compare comfort scores.\\
-    Message-text analysis & \texttt{message} field & Search generated sensor descriptions to show why text fields complement numeric readings.\\
-    \bottomrule
-  \end{tabular}
+\begin{frame}{What the Demo Makes Visible}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{block}{One event, several access paths}
+        \begin{itemize}
+          \item Exact filters for location and measurement ranges.
+          \item Full-text search over generated sensor descriptions.
+          \item Neural search for semantically similar messages.
+        \end{itemize}
+      \end{block}
+      \begin{block}{From records to trends}
+        \begin{itemize}
+          \item Daily and weekly aggregations for temperature, humidity, and dew point.
+          \item Dashboards turn the same indexed records into operational views.
+        \end{itemize}
+      \end{block}
+    \column{0.48\textwidth}
+      \begin{block}{Scale and control}
+        \begin{itemize}
+          \item Shards distribute data across nodes, and replicas support availability.
+          \item Document-level security limits what each tenant can see.
+        \end{itemize}
+      \end{block}
+      \begin{alertblock}{Audience takeaway}
+        \small Search, analytics, semantic retrieval, and controlled access share one indexed IoT data path.
+      \end{alertblock}
+  \end{columns}
 \end{frame}
 
 
